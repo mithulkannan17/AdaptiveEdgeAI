@@ -434,7 +434,6 @@ div[data-testid="stRadio"] label:has(input:checked) {
     border-radius: 10px;
     padding: 16px 18px;
     margin-bottom: 14px;
-    min-height: 220px;
     contain: layout style;
     transition: border-color 0.25s ease;
 }
@@ -3151,13 +3150,13 @@ if current_role == "admin":
             with col_s1:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; border:1.5px solid {mq2_color}; border-radius:12px; background:rgba(16,28,32,0.92);">
+                    <div class="panel" style="padding:14px; min-height:142px; border:1.5px solid {mq2_color}; border-radius:12px; background:rgba(16,28,32,0.92);">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <span style="font-family:monospace; font-size:11px; font-weight:700; color:{mq2_color};">🔥 MQ-2 SMOKE & COMBUSTIBLES</span>
                             <span style="font-size:10px; background:rgba(255,255,255,0.08); padding:2px 8px; border-radius:4px; color:#fff;">GPIO 1 (ADC1)</span>
                         </div>
                         <div style="font-size:22px; font-weight:800; color:#fff; margin-top:6px;">
-                            {int(mq2_val)} <span style="font-size:12px; color:var(--muted); font-weight:500;">ADC ({mq2_v:.3f} V)</span>
+                            {int(mq2_val)} <span style="font-size:12px; color:var(--text-secondary); font-weight:500;">ADC ({mq2_v:.3f} V)</span>
                         </div>
                         <div style="font-size:11px; color:{mq2_color}; font-weight:700; margin-top:4px;">
                             STATUS: {mq2_status}
@@ -3177,13 +3176,13 @@ if current_role == "admin":
             with col_s2:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; border:1.5px solid {mq135_color}; border-radius:12px; background:rgba(16,28,32,0.92);">
+                    <div class="panel" style="padding:14px; min-height:142px; border:1.5px solid {mq135_color}; border-radius:12px; background:rgba(16,28,32,0.92);">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <span style="font-family:monospace; font-size:11px; font-weight:700; color:{mq135_color};">🍃 MQ-135 AIR QUALITY & TOXIC GAS</span>
                             <span style="font-size:10px; background:rgba(255,255,255,0.08); padding:2px 8px; border-radius:4px; color:#fff;">GPIO 2 (ADC1)</span>
                         </div>
                         <div style="font-size:22px; font-weight:800; color:#fff; margin-top:6px;">
-                            {int(mq135_val)} <span style="font-size:12px; color:var(--muted); font-weight:500;">ADC ({mq135_v:.3f} V)</span>
+                            {int(mq135_val)} <span style="font-size:12px; color:var(--text-secondary); font-weight:500;">ADC ({mq135_v:.3f} V)</span>
                         </div>
                         <div style="font-size:11px; color:{mq135_color}; font-weight:700; margin-top:4px;">
                             STATUS: {mq135_status}
@@ -3203,7 +3202,7 @@ if current_role == "admin":
             with col_s3:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; border:1.5px solid #f6c445; border-radius:12px; background:rgba(16,28,32,0.92);">
+                    <div class="panel" style="padding:14px; min-height:142px; border:1.5px solid #f6c445; border-radius:12px; background:rgba(16,28,32,0.92);">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <span style="font-family:monospace; font-size:11px; font-weight:700; color:#f6c445;">🌡️ DHT11 CLIMATE SENSOR</span>
                             <span style="font-size:10px; background:rgba(255,255,255,0.08); padding:2px 8px; border-radius:4px; color:#fff;">GPIO 14 (1-Wire)</span>
@@ -3227,12 +3226,12 @@ if current_role == "admin":
             with col_s4:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; border-radius:12px; background:rgba(16,28,32,0.92);">
+                    <div class="panel" style="padding:14px; min-height:96px; border-radius:12px; background:rgba(16,28,32,0.92);">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <span style="font-size:11px; font-weight:700; color:#feca57;">☀️ BH1750 LUX METER</span>
                             <span style="font-size:9px; background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:4px; color:#fff;">I2C 0x23</span>
                         </div>
-                        <div style="font-size:20px; font-weight:800; color:#fff; margin-top:6px;">{lux_val:.0f} <span style="font-size:11px; color:var(--muted);">lux</span></div>
+                        <div style="font-size:20px; font-weight:800; color:#fff; margin-top:6px;">{lux_val:.0f} <span style="font-size:11px; color:var(--text-secondary);">lux</span></div>
                         <div style="font-size:10px; color:#7cf0b2; margin-top:3px;">{"Direct Sunlight" if lux_val > 1500 else ("Canopy Diffused" if lux_val > 50 else "Night / Dark")}</div>
                     </div>
                     """,
@@ -3242,12 +3241,12 @@ if current_role == "admin":
             with col_s5:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; border-radius:12px; background:rgba(16,28,32,0.92);">
+                    <div class="panel" style="padding:14px; min-height:96px; border-radius:12px; background:rgba(16,28,32,0.92);">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <span style="font-size:11px; font-weight:700; color:#1dd1a1;">⚡ MAX17048 GAUGE</span>
                             <span style="font-size:9px; background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:4px; color:#fff;">I2C 0x36</span>
                         </div>
-                        <div style="font-size:20px; font-weight:800; color:#fff; margin-top:6px;">{batt_pct:.1f}% <span style="font-size:11px; color:var(--muted);">({batt_v:.2f}V)</span></div>
+                        <div style="font-size:20px; font-weight:800; color:#fff; margin-top:6px;">{batt_pct:.1f}% <span style="font-size:11px; color:var(--text-secondary);">({batt_v:.2f}V)</span></div>
                         <div style="font-size:10px; color:#7cf0b2; margin-top:3px;">LiPo Fuel Cell Health: OK</div>
                     </div>
                     """,
@@ -3257,7 +3256,7 @@ if current_role == "admin":
             with col_s6:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; border-radius:12px; background:rgba(16,28,32,0.92);">
+                    <div class="panel" style="padding:14px; min-height:96px; border-radius:12px; background:rgba(16,28,32,0.92);">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <span style="font-size:11px; font-weight:700; color:{'#ff7070' if vibration else '#a55eea'};">📳 SW-420 SEISMIC</span>
                             <span style="font-size:9px; background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:4px; color:#fff;">GPIO 16</span>
@@ -3272,7 +3271,7 @@ if current_role == "admin":
             with col_s7:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; border-radius:12px; background:rgba(16,28,32,0.92);">
+                    <div class="panel" style="padding:14px; min-height:96px; border-radius:12px; background:rgba(16,28,32,0.92);">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <span style="font-size:11px; font-weight:700; color:#00d2d3;">🛰️ NEO-6M GPS</span>
                             <span style="font-size:9px; background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:4px; color:#fff;">UART 1</span>
