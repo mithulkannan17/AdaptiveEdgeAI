@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11-3776ab?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Hardware](https://img.shields.io/badge/Hardware-ESP32--S3%20%7C%20Octal%20PSRAM-E7352C?style=for-the-badge&logo=espressif&logoColor=white)](https://www.espressif.com/)
-[![Tests](https://img.shields.io/badge/Tests-268%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=pytest&logoColor=white)](docs/results.md)
+[![Tests](https://img.shields.io/badge/Tests-272%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=pytest&logoColor=white)](docs/results.md)
 
 > **Autonomous Multimodal Edge AI Sentinel for Real-Time Bioacoustic Threat Classification, Gas Anomaly Corroboration, Open-Set Species Discovery, and Tactical Field Ranger Incident Response.**
 
@@ -39,6 +39,7 @@ AuraForest Sentinel bridges low-power microcontroller hardware with deep neural 
 - 🧪 **Multimodal Gas & Seismic Corroboration**: Cross-verifies acoustic events against MQ-2 (smoke), MQ-135 (CO/air quality), and SW-420 (piezoelectric shock) to reject weather-induced false alarms (>88.5% reduction).
 - 🧭 **High-Accuracy Geolocation & Sanctuary Radar**: Integrated HTML5 GPS Sentry captures live ranger and citizen coordinates with pulsing animated emergency shockwave HUDs.
 - 🚨 **Emergency Strobe & Push Dispatch**: Simultaneous dispatch to on-board ESP32 LED strobes, mobile phone notification bars (HTML5 Web Push / ntfy.sh), base station webhooks, and SMTP emails.
+- 📡 **Live Hardware Telemetry API & Seamless UI Updates**: Dedicated `/api/v1/hardware/readings` REST bridge streams live ESP32-S3 sensor snapshots to both local and Streamlit Cloud dashboards using `@st.fragment` in-place rendering (zero page flicker), backed by automatic Cloudflare HTTP/2 tunnel synchronization (`run_system.py`).
 - 💾 **Fail-Safe Offline Persistence**: Automatically flushes unsent edge telemetry to on-board MicroSD SPI storage (`/telemetry_log.jsonl`) when cellular/Wi-Fi is disconnected.
 
 ---
@@ -113,10 +114,9 @@ graph TD
 ## 🔬 Core AI & Intelligence Engines
 
 ### 1. Noise-Robust Environmental Sound Classification (ESC)
-- **High-Pass Filtering**: 4th-order Butterworth filter at 80 Hz strips low-frequency wind turbulence and vehicle rumble.
-- **Stationary Spectral Subtraction**: Dynamic noise floor estimation removes persistent ambient forest rain and stream noise.
-- **Log-Mel Feature Extraction**: 64-band Mel filterbanks (20 Hz–8,000 Hz) with 32 ms FFT window and 10 ms hop size.
-- **Deep Acoustic Classifier**: Lightweight CNN acoustic model delivering class probabilities $P(C)$ and 128D latent embeddings with sub-85ms latency.
+- **Stationary Spectral Subtraction**: Conservative adaptive denoising in `edge/noise_robustness.py` (`n_fft=1024`, `hop_length=256`, `subtraction_strength=0.85`, `gain_floor=0.25`) suppresses persistent forest rain, wind, and stream noise while protecting transient threat cues.
+- **Log-Mel Feature Extraction**: `PreProcessor` (`inference/preprocessor.py`) standardizes 5-second mono 16 kHz audio (`n_mels=128`, `n_fft=1024`, `hop_length=512`, `20 Hz–8,000 Hz`, peak + z-score normalization).
+- **Deep Acoustic Classifier**: `MobileNetV3Small` (`mobilenet_v3_small`, with `aura_cnn` also supported in `ModelLoader`) delivering class probabilities $P(C)$ and 128D latent embeddings at sub-100ms latency.
 - **Dynamic Context & Noise-Adaptive Effective Threshold**:
   Detection thresholds dynamically adapt to ambient noise and Day/Night light levels via BH1750 optical lux telemetry:
   $$\text{Threshold}_{\text{effective}} = \frac{\text{Base} \times \text{Noise} \times \text{Context}}{\text{Multiplier}}$$
@@ -146,20 +146,22 @@ $$\text{Decision Score} = \max\left(C_{\text{threat}}, \; 0.52 \cdot C + 0.22 \c
 
 ## ⚡ Edge Hardware & Sensor Pinout Architecture
 
-The ESP32-S3 firmware is optimized for continuous I2S DMA streaming, hardware ISR latching, non-blocking I2C polling, and ADC1 safe sampling (avoiding ADC2 Wi-Fi channel conflicts).
+The ESP32-S3 N16R8 firmware ([`hardware.ino`](hardware.ino)) is optimized for continuous I2S DMA streaming, hardware ISR latching, non-blocking I2C polling, and ADC1 safe sampling (avoiding ADC2 Wi-Fi channel conflicts). Telemetry is posted to `/api/v1/hardware/readings` and 5 s PCM16 audio windows to `/api/v1/edge/audio`.
 
 | Sensor / Module | Function | ESP32-S3 Pin | Protocol / Bus | Notes |
 | :--- | :--- | :---: | :---: | :--- |
-| **INMP441** | MEMS Acoustic Mic | `GPIO 4` (WS / LCK)<br>`GPIO 5` (SCK / BCK)<br>`GPIO 6` (SD / DATA) | I2S DMA Master | 16 kHz, 16-bit Mono, 160 KB buffer in Octal PSRAM (`ps_malloc`) |
-| **MQ-2** | Smoke & Combustible Gas | `GPIO 1` | Analog (ADC1) | ADC1 is safe during active Wi-Fi transmission |
+| **INMP441** | MEMS Acoustic Mic | `GPIO 4` (BCLK / SCK)<br>`GPIO 5` (WS / LCK)<br>`GPIO 6` (DIN / SD) | I2S DMA Master | 16 kHz, 16-bit Mono, 5 s (`160 KB`) buffer in Octal PSRAM |
+| **MQ-2** | Smoke & Combustible Gas | `GPIO 1` | Analog (ADC1) | Voltage-divided (`<= 3.3V`), safe during active Wi-Fi TX |
 | **MQ-135** | Air Quality & Carbon Monoxide | `GPIO 2` | Analog (ADC1) | Baseline ratio $\Delta V / \Delta t$ anomaly tracking |
-| **DHT11** | Temperature & Humidity | `GPIO 7` | 1-Wire Digital | 0°C–50°C, 20%–90% RH |
-| **BH1750** | Ambient Light Lux | `GPIO 8` (SDA)<br>`GPIO 9` (SCL) | I2C (0x23) | Continuous high-resolution non-blocking mode |
-| **MAX17048** | LiPo Battery Fuel Gauge | `GPIO 8` (SDA)<br>`GPIO 9` (SCL) | I2C (0x36) | Percentage (0-100%) and precise cell voltage (V) |
-| **SW-420** | Piezoelectric Vibration | `GPIO 16` | Hardware Interrupt (ISR) | `attachInterrupt(..., RISING)` latches tree-felling shock |
-| **NEO-6M** | GPS Geolocation | `GPIO 17` (TX)<br>`GPIO 18` (RX) | UART Serial | NMEA $GPRMC/$GPGGA sentence parsing |
-| **MicroSD Card** | Offline Failover Storage | `GPIO 10` (CS)<br>`GPIO 11` (MOSI)<br>`GPIO 12` (MISO)<br>`GPIO 13` (SCK) | SPI Bus | Writes `/telemetry_log.jsonl` when Wi-Fi is unreachable |
-| **Emergency LED** | Visual Warning Strobe | `GPIO 15` | Digital Out / PWM | Flashes high-intensity pulse during CRITICAL alerts |
+| **DHT11** | Temperature & Humidity | `GPIO 14` | 1-Wire Digital | Ambient micro-climate monitoring |
+| **BH1750** | Ambient Light Lux | `GPIO 8` (SDA)<br>`GPIO 9` (SCL) | I2C (`0x23`) | Continuous high-resolution non-blocking mode |
+| **MAX17048** | LiPo Battery Fuel Gauge | `GPIO 8` (SDA)<br>`GPIO 9` (SCL) | I2C (`0x36`) | State-of-charge (%) and precise cell voltage (V) |
+| **SW-420** | Piezoelectric Vibration | `GPIO 16` | Hardware Interrupt (ISR) | Latches tree-felling / machinery shock events |
+| **NEO-6M** | GPS Geolocation | `GPIO 17` (RX)<br>`GPIO 18` (TX) | UART Serial | NMEA `$GPRMC` / `$GPGGA` sentence parsing |
+| **MicroSD Card** | Offline Failover Storage | `GPIO 10` (CS)<br>`GPIO 11` (MOSI)<br>`GPIO 12` (SCK)<br>`GPIO 13` (MISO) | SPI Bus | Writes `/telemetry_log.jsonl` when Wi-Fi is unreachable |
+| **Status / Alert LEDs** | Visual Indicators | `GPIO 21` (Green)<br>`GPIO 38` (Red) | Digital Out | Status heartbeat & high-intensity threat strobe |
+
+For Python hardware abstractions, dummy sensor simulators, and scenario testing, see [`hardware/README.md`](hardware/README.md). For acoustic preprocessing and model inference internals, see [`inference/README.md`](inference/README.md).
 
 ---
 
@@ -246,11 +248,14 @@ PORTAL_URL=https://auraforest-sentinel.streamlit.app/
 
 ### 3. Launch the Complete System
 ```powershell
-# 1-Click Unified Runner (Launches FastAPI Backend + Streamlit Dashboard)
+# 1-Click Unified Runner (Launches FastAPI + Streamlit + Cloudflare HTTP/2 Tunnel)
 python run_system.py
 ```
+When `cloudflared` is installed, `run_system.py` automatically starts an HTTP/2 Cloudflare Tunnel to port `8000` and syncs the public URL across `.tunnel_url`, `dashboard/app.py`, `dashboard/runtime_data_source.py`, and `hardware.ino`.
+
 - 🌐 **Dashboard**: [http://localhost:8501](http://localhost:8501)
 - 📡 **FastAPI Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
+- 🔌 **Live Hardware Readings API**: [http://localhost:8000/api/v1/hardware/readings](http://localhost:8000/api/v1/hardware/readings)
 
 ---
 
@@ -286,10 +291,10 @@ rootdir: D:\user\Workspace\Major project\AuraForest\AdaptiveEdgeAI
 configfile: pytest.ini
 
 ........................................................................ [ 26%]
-........................................................................ [ 53%]
-........................................................................ [ 80%]
-....................................................                     [100%]
-============================= 268 passed in 51.70s =============================
+........................................................................ [ 52%]
+........................................................................ [ 79%]
+........................................................                 [100%]
+======================== 272 passed, 2 warnings in 49.85s =====================
 ```
 
 | Benchmark Metric | Empirical Result | Target | Status |
@@ -298,7 +303,7 @@ configfile: pytest.ini
 | **Chainsaw Detection Distance** | **$75\text{ m (82.1\% Conf)}$** | $\ge 40\text{ m}$ | ✅ PASSED |
 | **False Alarm Reduction** | **$> 88.5\%\text{ Rejection}$** | $> 80\%$ | ✅ PASSED |
 | **End-to-End Edge Latency** | **$86.0\text{ ms}$** | $< 250\text{ ms}$ | ✅ PASSED |
-| **Software Test Suite** | **$268 / 268\text{ (100\%)}$** | $100\%$ | ✅ PASSED |
+| **Software Test Suite** | **$272 / 272\text{ (100\%)}$** | $100\%$ | ✅ PASSED |
 
 ---
 
@@ -310,6 +315,8 @@ configfile: pytest.ini
 - 📋 [`docs/prd.md`](docs/prd.md) — Product Requirements, Threat Hierarchy & Non-Functional Specifications
 - 📊 [`docs/results.md`](docs/results.md) — Acoustic Distance Propagation & Noise Robustness Experiments
 - 🧠 [`docs/memory.md`](docs/memory.md) — Engineering Milestones, Architectural Decisions & Roadmaps
+- ⚡ [`hardware/README.md`](hardware/README.md) — Hardware Abstraction Layer, Dummy Simulators & ESP32-S3 Integration
+- 🧠 [`inference/README.md`](inference/README.md) — Acoustic Preprocessing, Model Loader & Inference Pipeline
 - 🚀 [`DEPLOYMENT.md`](DEPLOYMENT.md) — Cloud & Production Deployment Reference Guide
 
 ---
