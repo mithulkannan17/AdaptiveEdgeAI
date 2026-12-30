@@ -389,6 +389,8 @@ latest_device_telemetry: dict[
     str,
     dict[str, Any],
 ] = {}
+latest_telemetry_wall_time: dict[str, float] = {}
+_cloud_hw_relay_cache: dict[str, Any] = {"ts": 0.0, "data": None}
 
 
 # ==========================================================
@@ -956,6 +958,8 @@ def is_cloud_relay_active() -> bool:
     return True
 
 async def sync_telemetry_to_cloud(telemetry_dict: dict, auth_token: str | None = None) -> None:
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return
     # 1. Forward directly from local station to permanent 24/7 cloud broker for deployed Streamlit dashboard
     try:
         async with httpx.AsyncClient(timeout=3.0) as client:
@@ -989,6 +993,8 @@ async def sync_telemetry_to_cloud(telemetry_dict: dict, auth_token: str | None =
         pass
 
 async def sync_event_to_cloud(runtime_message: dict) -> None:
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return
     # 1. Forward live AI audio inference event to permanent 24/7 cloud broker
     try:
         # Build compact message (< 3.5 KB) so ntfy preserves it directly in JSON message body without turning it into a file attachment
@@ -1065,6 +1071,8 @@ async def sync_event_to_cloud(runtime_message: dict) -> None:
         pass
 
 async def sync_alert_to_cloud(alert_payload: dict) -> None:
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return
     # 1. Forward emergency alert to permanent 24/7 cloud broker
     try:
         async with httpx.AsyncClient(timeout=3.0) as client:
@@ -1233,6 +1241,7 @@ def receive_telemetry(
             timestamp,
 
     }
+    latest_telemetry_wall_time[device_id] = time.time()
 
     # ------------------------------------------------------
     # Persist latest telemetry
@@ -1315,6 +1324,230 @@ def receive_telemetry(
         "telemetry_persisted":
             True,
 
+    }
+
+
+def _normalize_flat_hardware_readings(telemetry: dict[str, Any] | None) -> dict[str, Any]:
+    """Flatten device_status, gas assessment, and location into a clean hardware readings object."""
+    if not isinstance(telemetry, dict):
+        return {}
+    ds = telemetry.get("device_status") if isinstance(telemetry.get("device_status"), dict) else telemetry
+    loc = telemetry.get("location") if isinstance(telemetry.get("location"), dict) else {}
+    gas = ds.get("gas_assessment") if isinstance(ds.get("gas_assessment"), dict) else {}
+    return {
+        "temperature": ds.get("temperature"),
+        "humidity": ds.get("humidity"),
+        "light_level": ds.get("light_level"),
+        "battery_percent": ds.get("battery_percent"),
+        "battery_voltage": ds.get("battery_voltage"),
+        "vibration_detected": ds.get("vibration_detected"),
+        "is_night": ds.get("is_night"),
+        "regime": ds.get("regime"),
+        "microphone_level": ds.get("microphone_level"),
+        "mq2_raw": ds.get("mq2_raw"),
+        "mq2_adc_voltage": ds.get("mq2_adc_voltage") or ds.get("mq2_voltage"),
+        "mq135_raw": ds.get("mq135_raw"),
+        "mq135_adc_voltage": ds.get("mq135_adc_voltage") or ds.get("mq135_voltage"),
+        "gas_risk_score": ds.get("gas_risk_score", gas.get("gas_risk_score", 0.0)),
+        "gas_status": gas.get("overall_status", "NOMINAL"),
+        "latitude": loc.get("latitude"),
+        "longitude": loc.get("longitude"),
+    }
+
+
+def _pull_cloud_hardware_reading_if_needed(device_id: str) -> dict[str, Any] | None:
+    """If no recent live HTTP POST arrived, check ntfy cloud relay for real ESP32 packets."""
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return None
+    now = time.time()
+    last_wall = latest_telemetry_wall_time.get(device_id, 0.0)
+    if now - last_wall < 8.0:
+        return None
+    if now - float(_cloud_hw_relay_cache.get("ts", 0.0)) < 3.0:
+        return _cloud_hw_relay_cache.get("data")
+
+    try:
+        with httpx.Client(timeout=2.0) as client:
+            resp = client.get(f"{AURA_CLOUD_BROKER_URL}/json?poll=1&since=5m")
+            if resp.status_code != 200:
+                _cloud_hw_relay_cache["ts"] = now
+                return None
+            latest_real: dict[str, Any] | None = None
+            for line in reversed(resp.text.splitlines()):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    outer = json.loads(line)
+                    if str(outer.get("title") or "").lower() != "telemetry":
+                        continue
+                    inner_raw = outer.get("message")
+                    if not inner_raw:
+                        continue
+                    data = json.loads(inner_raw) if isinstance(inner_raw, str) else inner_raw
+                    if not isinstance(data, dict):
+                        continue
+                    dev = str(data.get("device_id") or "")
+                    if not dev or dev.startswith("test_"):
+                        continue
+                    if dev == device_id or device_id == "edge_node_telemetry_001":
+                        latest_real = data
+                        break
+                except Exception:
+                    continue
+            _cloud_hw_relay_cache["ts"] = now
+            _cloud_hw_relay_cache["data"] = latest_real
+            if latest_real:
+                ds = latest_real.get("device_status") or {}
+                if isinstance(ds, dict):
+                    mq2_raw = float(ds.get("mq2_raw", 0.0) or 0.0)
+                    mq2_v = float(ds.get("mq2_adc_voltage", ds.get("mq2_voltage", 0.0)) or 0.0)
+                    mq135_raw = float(ds.get("mq135_raw", 0.0) or 0.0)
+                    mq135_v = float(ds.get("mq135_adc_voltage", ds.get("mq135_voltage", 0.0)) or 0.0)
+                    if (mq2_raw > 0 or mq135_raw > 0) and "gas_assessment" not in ds:
+                        ga = gas_interpreter.update(
+                            device_id=str(latest_real.get("device_id") or device_id),
+                            mq2_raw=mq2_raw,
+                            mq2_voltage=mq2_v,
+                            mq135_raw=mq135_raw,
+                            mq135_voltage=mq135_v,
+                            timestamp=float(latest_real.get("timestamp") or now),
+                        )
+                        ds["gas_assessment"] = ga.to_dict()
+                        ds["gas_risk_score"] = ga.gas_risk_score
+                target_dev = str(latest_real.get("device_id") or device_id)
+                latest_device_telemetry[target_dev] = {
+                    "device_status": ds,
+                    "location": latest_real.get("location"),
+                    "hardware_health": latest_real.get("hardware_health"),
+                    "timestamp": float(latest_real.get("timestamp") or now),
+                }
+                latest_telemetry_wall_time[target_dev] = now
+                try:
+                    database.upsert_telemetry(
+                        device_id=target_dev,
+                        timestamp=float(latest_real.get("timestamp") or now),
+                        device_status=ds,
+                        location=latest_real.get("location"),
+                        hardware_health=latest_real.get("hardware_health"),
+                    )
+                except Exception:
+                    pass
+                return latest_device_telemetry[target_dev]
+    except Exception:
+        _cloud_hw_relay_cache["ts"] = now
+    return None
+
+
+@app.post("/api/v1/hardware/readings")
+@app.post("/api/v1/edge/hardware/readings")
+def post_hardware_readings(
+    background_tasks: BackgroundTasks,
+    payload: dict[str, Any] = Body(...),
+    x_device_token: str | None = Header(None),
+    x_api_key: str | None = Header(None),
+):
+    """
+    Dedicated Hardware Readings Ingestion API.
+    Accepts either nested TelemetryRequest payloads from ESP32 or flat sensor JSON.
+    """
+    device_id = str(payload.get("device_id") or "edge_node_telemetry_001").strip()
+    if not device_id:
+        raise HTTPException(status_code=400, detail="device_id cannot be empty.")
+
+    auth_token = x_device_token or x_api_key
+    auth_ok, auth_msg = DeviceAuthenticator.verify_device_token(
+        auth_token,
+        device_id=device_id,
+    )
+    if not auth_ok:
+        raise HTTPException(status_code=401, detail=f"Security rejection: {auth_msg}")
+
+    if isinstance(payload.get("device_status"), dict):
+        device_status = dict(payload["device_status"])
+    else:
+        sensor_keys = {
+            "temperature", "humidity", "light_level", "battery_percent",
+            "battery_voltage", "vibration_detected", "is_night", "regime",
+            "microphone_level", "mq2_raw", "mq2_adc_voltage", "mq2_voltage",
+            "mq135_raw", "mq135_adc_voltage", "mq135_voltage",
+        }
+        device_status = {k: payload[k] for k in sensor_keys if k in payload}
+
+    location = payload.get("location")
+    if location is None and ("latitude" in payload or "longitude" in payload):
+        location = {
+            "latitude": payload.get("latitude"),
+            "longitude": payload.get("longitude"),
+            "source": payload.get("location_source", "HARDWARE_API"),
+        }
+    hardware_health = payload.get("hardware_health")
+    timestamp = float(payload.get("timestamp") or time.time())
+
+    req_model = TelemetryRequest(
+        device_id=device_id,
+        timestamp=timestamp,
+        device_status=device_status,
+        location=location,
+        hardware_health=hardware_health,
+    )
+    result = receive_telemetry(
+        telemetry=req_model,
+        background_tasks=background_tasks,
+        x_device_token=auth_token,
+        x_api_key=x_api_key,
+    )
+    return {
+        **result,
+        "endpoint": "/api/v1/hardware/readings",
+        "readings": _normalize_flat_hardware_readings(latest_device_telemetry.get(device_id)),
+    }
+
+
+@app.get("/api/v1/hardware/readings")
+@app.get("/api/v1/edge/hardware/readings")
+def get_hardware_readings(
+    device_id: str = "edge_node_telemetry_001",
+):
+    """
+    Dedicated Hardware Readings REST API for both local and deployed applications.
+    Returns normalized real-time ESP32-S3 sensor readings, gas assessment, GPS, and live status.
+    """
+    clean_id = device_id.strip() or "edge_node_telemetry_001"
+    _pull_cloud_hardware_reading_if_needed(clean_id)
+
+    telemetry = latest_device_telemetry.get(clean_id) or database.get_latest_telemetry(clean_id)
+    if telemetry is None:
+        try:
+            all_tele = database.get_all_latest_telemetry()
+            if all_tele:
+                telemetry = all_tele[0]
+                clean_id = str(telemetry.get("device_id") or clean_id)
+        except Exception:
+            telemetry = None
+
+    if telemetry is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No hardware readings available for device '{clean_id}'.",
+        )
+
+    wall_ts = latest_telemetry_wall_time.get(clean_id)
+    age_seconds = round(max(0.0, time.time() - wall_ts), 2) if wall_ts else None
+    is_live = bool(age_seconds is not None and age_seconds <= 30.0)
+
+    return {
+        "success": True,
+        "device_id": clean_id,
+        "timestamp": telemetry.get("timestamp"),
+        "updated_at": telemetry.get("updated_at", telemetry.get("timestamp")),
+        "received_wall_time": wall_ts,
+        "age_seconds": age_seconds,
+        "is_live": is_live,
+        "readings": _normalize_flat_hardware_readings(telemetry),
+        "device_status": telemetry.get("device_status") or {},
+        "location": telemetry.get("location") or {},
+        "hardware_health": telemetry.get("hardware_health") or {},
     }
 
 
@@ -2169,7 +2402,8 @@ def dashboard_snapshot(
     Returns backend health, latest telemetry, latest inference event, recent history,
     and active alerts in a single atomic payload to eliminate sequential tunnel round-trips.
     """
-    telemetry = database.get_latest_telemetry(device_id)
+    _pull_cloud_hardware_reading_if_needed(device_id)
+    telemetry = latest_device_telemetry.get(device_id) or database.get_latest_telemetry(device_id)
     if not telemetry:
         try:
             all_tele = database.get_all_latest_telemetry()
@@ -2177,6 +2411,8 @@ def dashboard_snapshot(
                 telemetry = all_tele[0]
         except Exception:
             pass
+    wall_ts = latest_telemetry_wall_time.get(device_id)
+    tele_age = round(max(0.0, time.time() - wall_ts), 2) if wall_ts else None
     latest_event = database.get_latest()
     recent = database.get_recent(limit=min(100, max(1, history_limit)))
     try:
@@ -2215,6 +2451,13 @@ def dashboard_snapshot(
             "device_id": device_id,
         },
         "telemetry": telemetry,
+        "hardware_readings": {
+            "device_id": device_id,
+            "received_wall_time": wall_ts,
+            "age_seconds": tele_age,
+            "is_live": bool(tele_age is not None and tele_age <= 30.0),
+            "readings": _normalize_flat_hardware_readings(telemetry),
+        },
         "latest_event": latest_event,
         "recent_events": recent or [],
         "active_alerts": alerts or [],

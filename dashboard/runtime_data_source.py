@@ -34,7 +34,7 @@ from urllib.error import URLError, HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-ACTIVE_TUNNEL_URL = "https://idle-rugby-essays-classifieds.trycloudflare.com"
+ACTIVE_TUNNEL_URL = "https://ftp-non-retrieve-finite.trycloudflare.com"
 
 def is_cloud_environment() -> bool:
     """Detect if running in a deployed cloud environment (Streamlit Cloud, Render, Linux containers)."""
@@ -161,6 +161,15 @@ class RuntimeDataSource:
     # LIVE STATE
     # ==========================================================
 
+    def get_hardware_readings(self) -> dict[str, Any] | None:
+        """Fetch live normalized hardware readings from the dedicated Hardware Readings API."""
+        resp = self._get_json(
+            f"/api/v1/hardware/readings?device_id={quote(self.device_id, safe='')}"
+        )
+        if isinstance(resp, dict) and resp.get("success"):
+            return resp
+        return None
+
     def _poll_cloud_relay(self) -> dict[str, Any] | None:
         """Poll autonomous 24/7 cloud relay for direct live telemetry and events with fast in-memory caching."""
         import time as _t
@@ -211,6 +220,8 @@ class RuntimeDataSource:
 
                         if not isinstance(data, dict):
                             continue
+                        if str(data.get("device_id") or "").startswith("test_"):
+                            continue
 
                         if latest_telemetry is None and ("device_status" in data or "battery_percent" in data or "hardware_health" in data):
                             latest_telemetry = data
@@ -256,6 +267,8 @@ class RuntimeDataSource:
         if isinstance(snapshot, dict) and snapshot.get("success"):
             latest_event = snapshot.get("latest_event")
             telemetry_record = snapshot.get("telemetry")
+            if telemetry_record is None:
+                telemetry_record = self.get_hardware_readings()
             history_records = snapshot.get("recent_events") or []
             health = snapshot.get("health") or {}
 
@@ -265,6 +278,11 @@ class RuntimeDataSource:
                 history_records=history_records,
                 health=health,
             )
+            state["hardware_readings"] = snapshot.get("hardware_readings") or {
+                "device_id": self.device_id,
+                "is_live": False,
+                "readings": {},
+            }
             state["connection"] = {
                 "online": True,
                 "status": "RUNTIME ONLINE",
@@ -316,7 +334,7 @@ class RuntimeDataSource:
             latest_response = None
             history_response = None
         else:
-            telemetry_response = self._get_json(
+            telemetry_response = self.get_hardware_readings() or self._get_json(
                 f"/api/v1/edge/devices/{quote(self.device_id, safe='')}/telemetry"
             )
             latest_response = self._get_json("/api/v1/edge/events/latest")
@@ -717,6 +735,9 @@ class RuntimeDataSource:
             "mq135_adc_voltage": device_status.get("mq135_adc_voltage") or device_status.get("mq135_voltage"),
             "gas_assessment": device_status.get("gas_assessment"),
             "device_status": deepcopy(device_status),
+            "readings": deepcopy(telemetry_record.get("readings") if isinstance(telemetry_record.get("readings"), dict) else {}),
+            "is_live": bool(telemetry_record.get("is_live", False)),
+            "age_seconds": telemetry_record.get("age_seconds"),
             "latitude": location.get("latitude"),
             "longitude": location.get("longitude"),
             "altitude": location.get("altitude"),

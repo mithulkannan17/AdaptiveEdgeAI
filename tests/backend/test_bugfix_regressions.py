@@ -139,3 +139,46 @@ def test_citizen_report_dispatch_resolve_and_archive_flow(tmp_path: Path, monkey
     archived = next(i for i in incidents if i["incident_id"] == report_id)
     assert archived["resolved_by"] == ranger["name"]
     assert archived["resolution_notes"] == "Site inspected and secured."
+
+
+def test_hardware_readings_api_nested_and_flat(tmp_path: Path, monkeypatch):
+    client, db = _create_isolated_client(tmp_path, monkeypatch)
+    headers = {"X-API-Key": "aura_sentry_sec_key_99"}
+
+    # 1. Flat payload ingestion
+    flat_resp = client.post(
+        "/api/v1/hardware/readings",
+        headers=headers,
+        json={
+            "device_id": "esp32_hw_01",
+            "temperature": 29.4,
+            "humidity": 61.5,
+            "light_level": 180.0,
+            "battery_percent": 91.2,
+            "battery_voltage": 4.05,
+            "vibration_detected": False,
+            "mq2_raw": 120,
+            "mq2_adc_voltage": 0.10,
+            "mq135_raw": 210,
+            "mq135_adc_voltage": 0.17,
+            "latitude": 12.2958,
+            "longitude": 76.6394,
+        },
+    )
+    assert flat_resp.status_code == 200
+    flat_data = flat_resp.json()
+    assert flat_data["success"] is True
+    assert flat_data["readings"]["temperature"] == 29.4
+    assert flat_data["readings"]["mq2_raw"] == 120
+
+    # 2. Retrieve normalized Hardware Readings API
+    get_resp = client.get("/api/v1/hardware/readings?device_id=esp32_hw_01")
+    assert get_resp.status_code == 200
+    get_data = get_resp.json()
+    assert get_data["success"] is True
+    assert get_data["is_live"] is True
+    assert get_data["readings"]["temperature"] == 29.4
+    assert get_data["readings"]["humidity"] == 61.5
+    assert get_data["readings"]["mq135_raw"] == 210
+    assert get_data["location"]["latitude"] == 12.2958
+

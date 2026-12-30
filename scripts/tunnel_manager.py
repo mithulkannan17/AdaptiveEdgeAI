@@ -55,15 +55,22 @@ def main():
     # Save to local file
     (PROJECT_ROOT / ".tunnel_url").write_text(tunnel_url, encoding="utf-8")
 
-    # Update app.py and runtime_data_source.py
+    # Update app.py, runtime_data_source.py, and hardware.ino
     app_py = PROJECT_ROOT / "dashboard" / "app.py"
     rtds_py = PROJECT_ROOT / "dashboard" / "runtime_data_source.py"
+    ino_file = PROJECT_ROOT / "hardware.ino"
 
     pattern = r'ACTIVE_TUNNEL_URL = "https://[a-zA-Z0-9\-]+\.trycloudflare\.com"'
     repl = f'ACTIVE_TUNNEL_URL = "{tunnel_url}"'
 
     update_file(app_py, pattern, repl)
     update_file(rtds_py, pattern, repl)
+    if ino_file.exists():
+        update_file(
+            ino_file,
+            r'const char \*CLOUD_BACKEND_URL = "https://[^"]+";',
+            f'const char *CLOUD_BACKEND_URL = "{tunnel_url}";',
+        )
 
     # Git push to trigger automatic redeployment of Streamlit Cloud
     try:

@@ -163,6 +163,12 @@ def main() -> None:
                                         nt = re.sub(r'ACTIVE_TUNNEL_URL = "https://[a-zA-Z0-9\-]+\.trycloudflare\.com"', f'ACTIVE_TUNNEL_URL = "{url}"', t)
                                         if nt != t:
                                             tgt.write_text(nt, encoding="utf-8")
+                                ino_file = PROJECT_ROOT / "hardware.ino"
+                                if ino_file.exists():
+                                    ino_txt = ino_file.read_text(encoding="utf-8")
+                                    new_ino = re.sub(r'const char \*CLOUD_BACKEND_URL = "https://[^"]+";', f'const char *CLOUD_BACKEND_URL = "{url}";', ino_txt)
+                                    if new_ino != ino_txt:
+                                        ino_file.write_text(new_ino, encoding="utf-8")
                             except Exception:
                                 pass
             threading.Thread(target=monitor_cf, daemon=True).start()

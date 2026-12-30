@@ -78,15 +78,14 @@ const char *WIFI_PASSWORD = "kannan17";
 #define USE_CLOUD_BACKEND 0
 
 // Local Station PC IP & Port
-const char *LOCAL_SERVER_IP = "10.106.227.65";
+const char *LOCAL_SERVER_IP = "10.114.0.65";
 const uint16_t LOCAL_SERVER_PORT = 8000;
 
-// Deployed Cloud Backend URL (Render / Koyeb / Railway)
-// Replace with your live Render URL once created (e.g. "https://auraforest-backend.onrender.com")
-const char *CLOUD_BACKEND_URL = "https://auraforest-backend.onrender.com";
+// Deployed Cloud / Tunnel Backend URL (auto-synced when tunnel starts)
+const char *CLOUD_BACKEND_URL = "https://idle-rugby-essays-classifieds.trycloudflare.com";
 
 const char *API_PATH =
-    "/api/v1/edge/telemetry";
+    "/api/v1/hardware/readings";
 
 const char *AUDIO_API_PATH =
     "/api/v1/edge/audio";
@@ -100,7 +99,7 @@ DNSServer dnsServer;
 
 String activeWiFiSSID = "HomeFiber";
 String activeWiFiPassword = "kannan17";
-String activeServerIP = "10.106.227.65";
+String activeServerIP = "10.114.0.65";
 uint16_t activeServerPort = 8000;
 bool wifiPortalActive = false;
 
@@ -1973,10 +1972,58 @@ bool sendToBackend(
         responseCode >= 200 &&
         responseCode < 300;
 
+    http.end();
+
+    static uint8_t localFailCount = 0;
+    if (success)
+    {
+        localFailCount = 0;
+    }
+    else
+    {
+        localFailCount++;
+#if !USE_CLOUD_BACKEND
+        // 1. Direct fallback to Public Cloud / Tunnel Hardware Readings API
+        String cloudApiUrl = String(CLOUD_BACKEND_URL);
+        while (cloudApiUrl.endsWith("/"))
+        {
+            cloudApiUrl.remove(cloudApiUrl.length() - 1);
+        }
+        if (cloudApiUrl.length() > 8)
+        {
+            String fullCloudUrl = cloudApiUrl + String(API_PATH);
+            HTTPClient tunnelHttp;
+            WiFiClientSecure tunnelClient;
+            tunnelClient.setInsecure();
+            tunnelClient.setTimeout(5);
+            if (tunnelHttp.begin(tunnelClient, fullCloudUrl))
+            {
+                tunnelHttp.addHeader("Content-Type", "application/json");
+                tunnelHttp.addHeader("Accept", "application/json");
+                tunnelHttp.addHeader("X-Device-Token", DEVICE_API_KEY);
+                tunnelHttp.addHeader("X-API-Key", DEVICE_API_KEY);
+                tunnelHttp.setTimeout(5000);
+                int tCode = tunnelHttp.POST(json);
+                if (tCode >= 200 && tCode < 300)
+                {
+                    Serial.println("[TUNNEL API] Hardware reading sent via public HTTPS API (200 OK)");
+                    success = true;
+                }
+                tunnelHttp.end();
+            }
+        }
+
+        // 2. Periodically re-scan LAN subnet in case PC Wi-Fi IP changed
+        if (localFailCount >= 3)
+        {
+            localFailCount = 0;
+            autoDiscoverBackend();
+        }
+#endif
+    }
+
     telemetryBackendOK =
         success;
-
-    http.end();
 
     // --------------------------------------------------------
     // AUTONOMOUS 24/7 CLOUD RELAY (STREAMLIT DEPLOYED SYNC)

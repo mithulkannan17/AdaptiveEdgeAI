@@ -101,7 +101,7 @@ if not st.session_state.get("authenticated", False) and auth_param_user and auth
             if "auth_token" in st.query_params:
                 del st.query_params["auth_token"]
 
-ACTIVE_TUNNEL_URL = "https://idle-rugby-essays-classifieds.trycloudflare.com"
+ACTIVE_TUNNEL_URL = "https://ftp-non-retrieve-finite.trycloudflare.com"
 
 def is_cloud_environment() -> bool:
     """Detect if running in a deployed cloud environment (Streamlit Cloud, Render, Linux containers)."""
@@ -3109,7 +3109,21 @@ if current_role == "admin":
             # ------------------------------------------------------
             # 🔬 LIVE HARDWARE COMPONENT SENSOR SUITE (ALL SENSORS SHOW EXACT READINGS)
             # ------------------------------------------------------
-            st.markdown('<div class="section"><div class="section-title">Live Hardware Component Sensor Suite (ESP32-S3 Bus)</div><div class="section-meta">EACH COMPONENT TELEMETRY READING · 12-BIT ADC, I2C & I2S DMA DMA BUS</div></div>', unsafe_allow_html=True)
+            hw_meta = live_state.get("hardware_readings") if isinstance(live_state.get("hardware_readings"), dict) else {}
+            hw_is_live = bool(hw_meta.get("is_live", False))
+            hw_age = hw_meta.get("age_seconds")
+            hw_badge = (
+                f"<span style='color:#7cf0b2;font-weight:700;'>● LIVE STREAM ({hw_age:.0f}s ago)</span>"
+                if hw_is_live and hw_age is not None
+                else ("<span style='color:#f2c66d;font-weight:700;'>● STANDBY / CACHED TELEMETRY</span>")
+            )
+            st.markdown('<div class="section"><div class="section-title">Live Hardware Component Sensor Suite (ESP32-S3 Bus)</div><div class="section-meta">EACH COMPONENT TELEMETRY READING · 12-BIT ADC, I2C & I2S DMA BUS</div></div>', unsafe_allow_html=True)
+            st.markdown(
+                f"<div style='font-family:monospace;font-size:11px;color:#829a97;margin:-8px 0 12px 0;'>"
+                f"Hardware Readings API: <a href='{AURA_API_URL}/api/v1/hardware/readings' target='_blank' style='color:#73d9e8;text-decoration:none;'><code>{AURA_API_URL}/api/v1/hardware/readings</code></a> · {hw_badge}"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
 
             loc = telemetry.get("location") or {}
             gps_lat = safe_num(loc.get("latitude", FALLBACK_LATITUDE if 'FALLBACK_LATITUDE' in locals() else 12.2958))
