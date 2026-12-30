@@ -34,7 +34,7 @@ from urllib.error import URLError, HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-ACTIVE_TUNNEL_URL = "https://1a94c2ccd80077.app.lhr.life"
+ACTIVE_TUNNEL_URL = "https://sage-imaging-machine-come.trycloudflare.com"
 
 def is_cloud_environment() -> bool:
     """Detect if running in a deployed cloud environment (Streamlit Cloud, Render, Linux containers)."""
@@ -180,13 +180,13 @@ class RuntimeDataSource:
 
         try:
             req = Request(
-                "https://ntfy.sh/auraforest_telemetry_mithul/json?poll=1",
+                "https://ntfy.sh/auraforest_telemetry_mithul/json?poll=1&since=10m",
                 headers={
                     "Accept": "application/json",
                     "User-Agent": "AuraForestSentinel/1.0",
                 },
             )
-            with urlopen(req, timeout=1.0) as resp:
+            with urlopen(req, timeout=3.0) as resp:
                 raw = resp.read().decode("utf-8").strip()
                 if not raw:
                     return getattr(self, "_cloud_cache", None)
@@ -261,9 +261,13 @@ class RuntimeDataSource:
         now = _t.time()
 
         # 1. Fast Consolidated Snapshot (1 single round-trip instead of 4 sequential HTTP requests)
-        snapshot = self._get_json(
-            f"/api/v1/edge/dashboard/snapshot?device_id={quote(self.device_id, safe='')}&history_limit={self.event_history_limit}"
-        )
+        snapshot = None
+        if now >= getattr(self, "_api_offline_until", 0.0):
+            snapshot = self._get_json(
+                f"/api/v1/edge/dashboard/snapshot?device_id={quote(self.device_id, safe='')}&history_limit={self.event_history_limit}"
+            )
+            if snapshot is None:
+                self._api_offline_until = now + 8.0
         if isinstance(snapshot, dict) and snapshot.get("success"):
             latest_event = snapshot.get("latest_event")
             telemetry_record = snapshot.get("telemetry")
@@ -342,43 +346,42 @@ class RuntimeDataSource:
                 f"/api/v1/edge/events?limit={self.event_history_limit}"
             )
 
-        # The API may temporarily fail or app is running in standalone mode.
-        # Check direct SQLite database before falling back to empty state if enabled.
+        # If API is unreachable, check SQLite fallback if enabled, else return cached/empty offline state.
         if (
-            getattr(self, "enable_sqlite_fallback", False)
-            and health is None
+            health is None
             and telemetry_response is None
             and latest_response is None
             and history_response is None
         ):
-            try:
-                if self._db_instance is None:
-                    from backend.database import RuntimeDatabase
-                    self._db_instance = RuntimeDatabase()
-                db_fallback = self._db_instance
-                db_telemetry = db_fallback.get_latest_telemetry(self.device_id)
-                db_latest_event = db_fallback.get_latest() if hasattr(db_fallback, "get_latest") else getattr(db_fallback, "get_latest_event", lambda: None)()
-                db_history = db_fallback.get_recent_events(limit=self.event_history_limit)
-                
-                if db_telemetry is not None or db_latest_event is not None or (db_history and len(db_history) > 0):
-                    state = self._build_state(
-                        latest_event=db_latest_event,
-                        telemetry_record=db_telemetry,
-                        history_records=db_history or [],
-                        health={"status": "SQLITE_DIRECT", "mode": "STANDALONE_DB"},
-                    )
-                    state["connection"] = {
-                        "online": True,
-                        "status": "SQLITE DIRECT SYNC",
-                        "error": None,
-                        "api_url": self.api_url,
-                        "device_id": self.device_id,
-                        "health": {"status": "SQLITE_DIRECT"},
-                    }
-                    self._last_state = deepcopy(state)
-                    return deepcopy(state)
-            except Exception:
-                pass
+            if getattr(self, "enable_sqlite_fallback", False):
+                try:
+                    if self._db_instance is None:
+                        from backend.database import RuntimeDatabase
+                        self._db_instance = RuntimeDatabase()
+                    db_fallback = self._db_instance
+                    db_telemetry = db_fallback.get_latest_telemetry(self.device_id)
+                    db_latest_event = db_fallback.get_latest() if hasattr(db_fallback, "get_latest") else getattr(db_fallback, "get_latest_event", lambda: None)()
+                    db_history = db_fallback.get_recent_events(limit=self.event_history_limit)
+
+                    if db_telemetry is not None or db_latest_event is not None or (db_history and len(db_history) > 0):
+                        state = self._build_state(
+                            latest_event=db_latest_event,
+                            telemetry_record=db_telemetry,
+                            history_records=db_history or [],
+                            health={"status": "SQLITE_DIRECT", "mode": "STANDALONE_DB"},
+                        )
+                        state["connection"] = {
+                            "online": True,
+                            "status": "SQLITE DIRECT SYNC",
+                            "error": None,
+                            "api_url": self.api_url,
+                            "device_id": self.device_id,
+                            "health": {"status": "SQLITE_DIRECT"},
+                        }
+                        self._last_state = deepcopy(state)
+                        return deepcopy(state)
+                except Exception:
+                    pass
 
             if self._last_state is not None:
                 state = deepcopy(self._last_state)
