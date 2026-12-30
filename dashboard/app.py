@@ -101,7 +101,7 @@ if not st.session_state.get("authenticated", False) and auth_param_user and auth
             if "auth_token" in st.query_params:
                 del st.query_params["auth_token"]
 
-ACTIVE_TUNNEL_URL = "https://anime-administrator-coverage-tribune.trycloudflare.com"
+ACTIVE_TUNNEL_URL = "https://idle-rugby-essays-classifieds.trycloudflare.com"
 
 def is_cloud_environment() -> bool:
     """Detect if running in a deployed cloud environment (Streamlit Cloud, Render, Linux containers)."""
@@ -751,6 +751,53 @@ def api_request(path: str, method: str = "GET", payload: dict | None = None, tim
     except Exception:
         return {}
 
+
+def fetch_citizen_reports(limit: int = 50, state_obj: dict | None = None) -> list[dict]:
+    """Fetch citizen reports from live backend REST API on cloud or fallback to local DB."""
+    if is_cloud_environment():
+        res = api_request(f"/api/v1/public/reports?limit={int(limit)}", timeout=3.5)
+        if res.get("success") and isinstance(res.get("reports"), list):
+            return res["reports"]
+        if isinstance(state_obj, dict) and isinstance(state_obj.get("citizen_reports"), list):
+            return state_obj["citizen_reports"]
+    return db.get_citizen_reports(limit=limit)
+
+
+def fetch_field_rangers() -> list[dict]:
+    """Fetch field rangers from backend API when running in cloud, else local DB."""
+    if is_cloud_environment():
+        res = api_request("/api/v1/edge/rangers", timeout=3.0)
+        if res.get("success") and isinstance(res.get("rangers"), list):
+            return res["rangers"]
+    return db.get_field_rangers()
+
+
+def fetch_alert_history(limit: int = 25) -> list[dict]:
+    """Fetch emergency alert history from backend API on cloud, else local DB."""
+    if is_cloud_environment():
+        res = api_request(f"/api/v1/edge/alerts/history?limit={int(limit)}", timeout=3.5)
+        if res.get("success") and isinstance(res.get("alerts"), list):
+            return res["alerts"]
+    return db.get_emergency_alert_history(limit=limit)
+
+
+def fetch_resolved_incidents(limit: int = 200) -> list[dict]:
+    """Fetch unified resolved incident archive from backend API on cloud, else local DB."""
+    if is_cloud_environment():
+        res = api_request(f"/api/v1/edge/incidents/resolved?limit={int(limit)}", timeout=3.5)
+        if res.get("success") and isinstance(res.get("incidents"), list):
+            return res["incidents"]
+    return db.get_all_resolved_incidents(limit=limit)
+
+
+def fetch_audit_log(limit: int = 100) -> list[dict]:
+    """Fetch security audit logs from backend API on cloud, else local DB."""
+    if is_cloud_environment():
+        res = api_request(f"/api/v1/auth/audit_log?limit={int(limit)}", timeout=3.5)
+        if res.get("success") and isinstance(res.get("audit_logs"), list):
+            return res["audit_logs"]
+    return db.get_auth_audit_log(limit=limit)
+
 def auth_login_call(username_inp: str, password_inp: str) -> tuple[bool, dict, str]:
     """Authenticate credentials with brute-force lockout defense and HMAC signed token issuance."""
     u_clean = username_inp.strip().lower()
@@ -1376,19 +1423,23 @@ if query_params:
             pass
 
 # Active emergency alerts & Field Rangers
-active_alerts = db.get_active_emergency_alerts(include_acknowledged=True)
-field_rangers = db.get_field_rangers()
+active_alerts = state.get("active_alerts") if (isinstance(state.get("active_alerts"), list)) else db.get_active_emergency_alerts(include_acknowledged=True)
+field_rangers = fetch_field_rangers()
 
-# If user is a logged-in Field Ranger, automatically sync their live GPS location into database
+# If user is a logged-in Field Ranger, automatically sync their live GPS location into database & API
 if current_role == "ranger" and "client_gps_lat" in st.session_state and "client_gps_lon" in st.session_state:
     c_lat = float(st.session_state["client_gps_lat"])
     c_lon = float(st.session_state["client_gps_lon"])
     r_id = "rng_" + username_active.replace(".", "_")
     db.update_ranger_location(r_id, c_lat, c_lon, status="LIVE_GPS_ACTIVE")
+    if is_cloud_environment():
+        api_request(f"/api/v1/edge/rangers/{r_id}/location", method="POST", payload={"latitude": c_lat, "longitude": c_lon, "status": "LIVE_GPS_ACTIVE"}, timeout=1.5)
     for r in field_rangers:
         if r.get("ranger_id") == r_id or username_active.lower() in str(r.get("phone", "")).lower() or username_active.lower() in str(r.get("name", "")).lower():
             db.update_ranger_location(r.get("ranger_id"), c_lat, c_lon, status="LIVE_GPS_ACTIVE")
-    field_rangers = db.get_field_rangers()
+            if is_cloud_environment():
+                api_request(f"/api/v1/edge/rangers/{r.get('ranger_id')}/location", method="POST", payload={"latitude": c_lat, "longitude": c_lon, "status": "LIVE_GPS_ACTIVE"}, timeout=1.5)
+    field_rangers = fetch_field_rangers()
 
 RESERVE_PRESETS: dict[str, tuple[float, float] | None] = {
     "📍 Live Device GPS (Auto-Detect Fix)": None,
@@ -1478,7 +1529,8 @@ with st.sidebar:
     # 4. Role-Aware Sidebar Navigation (Replaces top navbar!)
     st.markdown('<div class="metric-label" style="margin-top:12px; margin-bottom:6px;">SIDEBAR NAVIGATION</div>', unsafe_allow_html=True)
 
-    pending_cit_count = len([c for c in db.get_citizen_reports() if str(c.get("status", "")).upper() != "RESOLVED"])
+    cit_list_nav = state.get("citizen_reports") if isinstance(state.get("citizen_reports"), list) else db.get_citizen_reports()
+    pending_cit_count = len([c for c in cit_list_nav if str(c.get("status", "")).upper() != "RESOLVED"])
     cit_nav_label = f"📨 Citizen Reports Inbox ({pending_cit_count})" if pending_cit_count > 0 else "📨 Citizen Reports Inbox"
 
     if current_role == "admin":
@@ -1502,7 +1554,7 @@ with st.sidebar:
             "📊 Acoustic Frequency Monitor",
         ]
     else:
-        v_siren_nav = db.get_active_public_siren()
+        v_siren_nav = state.get("active_siren") if "active_siren" in state else db.get_active_public_siren()
         if v_siren_nav:
             safe_nav_label = "🚨 Safety Notices & Siren (ACTIVE)"
         elif [a for a in active_alerts if is_citizen_danger_threat(a.get("threat_type", ""))]:
@@ -1666,12 +1718,12 @@ perception_caption = (
 tunnel_alerts = state.get("active_alerts")
 if tunnel_alerts is not None and isinstance(tunnel_alerts, list):
     active_alerts = tunnel_alerts
-    # Mirror into local SQLite container database so all downstream lookups match
-    for a in active_alerts:
-        try:
-            db.insert_emergency_alert(a)
-        except Exception:
-            pass
+    if is_cloud_environment():
+        for a in active_alerts:
+            try:
+                db.insert_emergency_alert(a)
+            except Exception:
+                pass
 else:
     active_alerts = db.get_active_emergency_alerts(include_acknowledged=True)
 
@@ -1681,7 +1733,7 @@ if tunnel_siren is not None or "active_siren" in state:
 else:
     active_siren = db.get_active_public_siren()
 
-field_rangers = db.get_field_rangers()
+field_rangers = fetch_field_rangers()
 
 
 role_headers = {
@@ -1791,11 +1843,12 @@ def render_live_emergency_and_siren_banner():
     _live_st = source.tick() if hasattr(source, "tick") else {}
     _tun_alerts = _live_st.get("active_alerts")
     if _tun_alerts is not None and isinstance(_tun_alerts, list):
-        for _a in _tun_alerts:
-            try:
-                db.insert_emergency_alert(_a)
-            except Exception:
-                pass
+        if is_cloud_environment():
+            for _a in _tun_alerts:
+                try:
+                    db.insert_emergency_alert(_a)
+                except Exception:
+                    pass
         _act_alerts = _tun_alerts
     else:
         _act_alerts = db.get_active_emergency_alerts(include_acknowledged=True)
@@ -1856,11 +1909,11 @@ def render_live_emergency_and_siren_banner():
                     db.deactivate_public_siren(deactivated_by=user_display)
                     st.session_state.pop("citizen_siren_muted", None)
                     st.success("Public siren deactivated and silenced.")
-                    st.rerun()
+                    st.rerun(scope="app")
 
     # For public visitors/citizens, only alert for direct danger (Fire & Dangerous Animals & Siren)
     if current_role == "viewer":
-        display_alerts = [a for a in active_alerts if is_citizen_danger_threat(a.get("threat_type", ""))]
+        display_alerts = [a for a in _act_alerts if is_citizen_danger_threat(a.get("threat_type", ""))]
     else:
         display_alerts = _act_alerts
 
@@ -1986,7 +2039,7 @@ def render_live_emergency_and_siren_banner():
                             pass
                         db.acknowledge_emergency_alert(top_alert.get("alert_id"), acknowledged_by=user_display)
                         st.success("Alert acknowledged.")
-                        st.rerun()
+                        st.rerun(scope="app")
                 else:
                     ack_by = top_alert.get("acknowledged_by") or "Field Unit"
                     st.markdown(
@@ -2003,7 +2056,7 @@ def render_live_emergency_and_siren_banner():
                                 pass
                             db.resolve_emergency_alert(top_alert.get("alert_id"), resolved_by=user_display, resolution_notes=f"Threat investigated and perimeter secured by {user_display}.")
                             st.success("Threat resolved and logged to Incident Archive!")
-                            st.rerun()
+                            st.rerun(scope="app")
             else:
                 st.write("")
                 is_cit_muted = st.session_state.get("citizen_siren_muted", False)
@@ -2335,7 +2388,7 @@ def build_map_data() -> tuple[pd.DataFrame, list[dict[str, Any]]]:
                 "size": 40 if is_me else 36,
             })
 
-    for rep in db.get_citizen_reports():
+    for rep in fetch_citizen_reports(state_obj=state):
         rep_stat = str(rep.get("status", "PENDING")).upper()
         # SOLVED / RESOLVED incidents disappear from the tactical radar map!
         if rep_stat == "RESOLVED":
@@ -2574,7 +2627,7 @@ def render_incident_archive_page():
     """Render comprehensive historical archive of all solved threats and citizen incidents."""
     st.markdown('<div class="section"><div class="section-title">📜 Resolved Incident Archive & Historical Logs</div><div class="section-meta">PERMANENT RECORD OF SOLVED THREATS · OCCURRENCE & RESOLUTION TIMESTAMPS · ADDRESSING RANGERS</div></div>', unsafe_allow_html=True)
 
-    resolved_list = db.get_all_resolved_incidents(limit=200)
+    resolved_list = fetch_resolved_incidents(limit=200)
 
     # 1. Summary KPIs
     k1, k2, k3, k4 = st.columns(4)
@@ -2885,9 +2938,14 @@ if current_role == "admin":
                 )
                 if current_role in ["admin", "ranger"]:
                     if st.button("🔕 Silence & Deactivate Public Emergency Siren", key="btn_silence_siren_cadie", use_container_width=True, type="primary"):
+                        try:
+                            api_request("/api/v1/edge/siren/deactivate", method="POST", payload={"deactivated_by": user_display})
+                        except Exception:
+                            pass
                         db.deactivate_public_siren(deactivated_by=user_display)
+                        st.session_state.pop("citizen_siren_muted", None)
                         st.success("Public siren deactivated and silenced.")
-                        st.rerun()
+                        st.rerun(scope="app")
 
             st.markdown('<div class="section"><div class="section-title">Acoustic Perception & CADIE Decision Engine</div><div class="section-meta">MODEL INFERENCE → CADIE MULTIMODAL FUSION → CONTEXT BEHAVIOR & CONFIDENCE</div></div>', unsafe_allow_html=True)
 
@@ -2927,7 +2985,7 @@ if current_role == "admin":
                             pass
                         db.activate_public_siren(reason=final_s_reason, activated_by=user_display, location_lat=sent_lat, location_lon=sent_lon)
                         st.success("🚨 Public Emergency Warning Siren broadcasted!")
-                        st.rerun()
+                        st.rerun(scope="app")
 
             left, mid, right = st.columns([1.35, 1.15, 1])
             with left:
@@ -2992,22 +3050,35 @@ if current_role == "admin":
                     c_btn1, c_btn2 = st.columns([1.5, 1.5])
                     with c_btn1:
                         if st.button("⚡ Acknowledge Alert", key="btn_cadie_ack_direct", use_container_width=True, type="primary"):
+                            try:
+                                api_request(f"/api/v1/edge/alerts/{top_unack.get('alert_id')}/acknowledge", method="POST", payload={"acknowledged_by": user_display})
+                            except Exception:
+                                pass
                             db.acknowledge_emergency_alert(top_unack.get("alert_id"), acknowledged_by=user_display)
                             st.success(f"CADIE Threat Alert acknowledged by {user_display}!")
-                            st.rerun()
+                            st.rerun(scope="app")
                     with c_btn2:
-                        is_s_on = bool(db.get_active_public_siren())
+                        is_s_on = bool(active_siren)
                         if not is_s_on:
                             if st.button("🚨 Broadcast Siren", key="btn_cadie_siren_start_chief", use_container_width=True, type="secondary"):
-                                db.activate_public_siren(activated_by=user_display, reason=f"CADIE Critical Threat: {top_unack.get('threat_type')}")
+                                s_reason_cadie = f"CADIE Critical Threat: {top_unack.get('threat_type')}"
+                                try:
+                                    api_request("/api/v1/edge/siren/activate", method="POST", payload={"reason": s_reason_cadie, "activated_by": user_display, "location_lat": sent_lat, "location_lon": sent_lon})
+                                except Exception:
+                                    pass
+                                db.activate_public_siren(activated_by=user_display, reason=s_reason_cadie)
                                 st.success("Sanctuary emergency siren broadcast activated!")
-                                st.rerun()
+                                st.rerun(scope="app")
                         else:
                             if st.button("🔕 Silence Siren", key="btn_cadie_siren_stop_chief", use_container_width=True):
+                                try:
+                                    api_request("/api/v1/edge/siren/deactivate", method="POST", payload={"deactivated_by": user_display})
+                                except Exception:
+                                    pass
                                 db.deactivate_public_siren(deactivated_by=user_display)
                                 st.session_state.pop("citizen_siren_muted", None)
                                 st.success("Public siren silenced.")
-                                st.rerun()
+                                st.rerun(scope="app")
             with right:
                 inference_ms = safe_num(prediction.get("inference_time_ms", event.get("inference_time_ms", 55.0)))
                 env_type = environment.get("environment_type", "Temperate Forest Canopy")
@@ -3332,6 +3403,10 @@ if current_role == "admin":
                         top_a_id = active_alerts[0].get("alert_id")
                         top_a_th = active_alerts[0].get("threat_type", "Threat")
                         if st.button(f"⚡ Dispatch {r_call} to Threat", key=f"btn_assign_{r_id}_{top_a_id}", use_container_width=True, type="primary" if "RESPONDING" not in r_stat_raw else "secondary"):
+                            try:
+                                api_request(f"/api/v1/edge/alerts/{top_a_id}/assign", method="POST", payload={"ranger_id": r_id, "ranger_name": r_name})
+                            except Exception:
+                                pass
                             db.assign_emergency_alert(top_a_id, r_id, r_name, assigned_by=user_display)
                             st.success(f"🚨 {top_a_th} Alert dispatched to {r_name}! Live response vector armed.")
                             st.rerun()
@@ -3587,8 +3662,9 @@ SMTP_SSL=false
             with bc_col1:
                 if st.button("🚨 Broadcast Sentinel Threat Alert", type="primary", use_container_width=True, key="btn_bcast_sentinel_alert"):
                     a_id = f"alert_man_{int(time.time())}"
+                    api_res = {}
                     try:
-                        api_request(
+                        api_res = api_request(
                             "/api/v1/edge/alerts/dispatch",
                             method="POST",
                             payload={
@@ -3603,17 +3679,19 @@ SMTP_SSL=false
                             }
                         )
                     except Exception:
-                        pass
-                    db.insert_emergency_alert({
-                        "alert_id": a_id,
-                        "device_id": device_id,
-                        "threat_type": clean_th,
-                        "risk_level": m_risk,
-                        "confidence": 0.98,
-                        "location_lat": sent_lat,
-                        "location_lon": sent_lon,
-                        "message": f"🚨 {m_risk}: {clean_th} alert dispatched by Chief Ranger Sharma.",
-                    })
+                        api_res = {}
+                    if not api_res.get("success") or is_cloud_environment():
+                        alert_obj = api_res.get("alert") if api_res.get("success") else None
+                        db.insert_emergency_alert(alert_obj or {
+                            "alert_id": a_id,
+                            "device_id": device_id,
+                            "threat_type": clean_th,
+                            "risk_level": m_risk,
+                            "confidence": 0.98,
+                            "location_lat": sent_lat,
+                            "location_lon": sent_lon,
+                            "message": f"🚨 {m_risk}: {clean_th} alert dispatched by Chief Ranger Sharma.",
+                        })
                     st.success("Emergency Alert broadcast to all field sentinels and ranger units!")
                     st.rerun()
             with bc_col2:
@@ -3643,7 +3721,7 @@ SMTP_SSL=false
 
         st.markdown("<div style='margin-top:14px;font-size:13px;font-weight:700;'>Alert Broadcast & Dispatch History Log:</div>", unsafe_allow_html=True)
         hist_rows = []
-        for a_item in db.get_emergency_alert_history(limit=25):
+        for a_item in fetch_alert_history(limit=25):
             ack_p = a_item.get("acknowledged_by")
             ack_t = str(a_item.get("acknowledged_at") or "")[:19].replace("T", " ")
             ack_disp = f"{ack_p} ({ack_t})" if (ack_p and ack_t) else (ack_p or "—")
@@ -3663,7 +3741,7 @@ SMTP_SSL=false
 
     elif "Citizen Reports Inbox" in active_page:
         st.markdown('<div class="section"><div class="section-title">Public Citizen Reports & Tips Inbox</div><div class="section-meta">CITIZEN TIPS · PHOTO EVIDENCE · TRIAGE & DISPATCH CONTROLS</div></div>', unsafe_allow_html=True)
-        all_c_reports = db.get_citizen_reports()
+        all_c_reports = fetch_citizen_reports(state_obj=state)
         pending_c_reports = [r for r in all_c_reports if str(r.get("status", "")).upper() != "RESOLVED"]
         resolved_c_reports = [r for r in all_c_reports if str(r.get("status", "")).upper() == "RESOLVED"]
 
@@ -3703,11 +3781,20 @@ SMTP_SSL=false
                             sel_disp_r = st.selectbox("Dispatch Ranger Unit", list(f_rangers_opts.keys()) if f_rangers_opts else ["General Patrol"], key=f"sel_rng_{r_id}", label_visibility="collapsed")
                             disp_r_id, disp_r_name = f_rangers_opts.get(sel_disp_r, (None, None))
                             if st.button("⚡ Dispatch to Ranger", key=f"btn_disp_{r_id}", use_container_width=True, type="primary"):
+                                try:
+                                    api_request(f"/api/v1/public/reports/{r_id}/dispatch", method="POST", payload={"ranger_id": disp_r_id, "ranger_name": disp_r_name, "dispatched_by": user_display})
+                                except Exception:
+                                    pass
                                 db.dispatch_citizen_report(r_id, ranger_id=disp_r_id, ranger_name=disp_r_name, dispatched_by=user_display)
                                 st.success(f"🚨 Dispatched to {disp_r_name or 'Patrol'}! Location updated on Tactical Radar.")
                                 st.rerun()
                             if st.button("✅ Mark Solved", key=f"btn_res_adm_{r_id}", use_container_width=True):
-                                db.resolve_citizen_report(r_id, resolved_by=user_display, resolution_notes="Chief Ranger verified and resolved tip on site.")
+                                res_note_adm = "Chief Ranger verified and resolved tip on site."
+                                try:
+                                    api_request(f"/api/v1/public/reports/{r_id}/resolve", method="POST", payload={"resolved_by": user_display, "resolution_notes": res_note_adm})
+                                except Exception:
+                                    pass
+                                db.resolve_citizen_report(r_id, resolved_by=user_display, resolution_notes=res_note_adm)
                                 st.success("Incident resolved and archived in Historical Logs.")
                                 st.rerun()
                         else:
@@ -3734,15 +3821,19 @@ SMTP_SSL=false
 
         unk_file = os.path.join("data", "unknown_discovery.json")
         unk_data = {}
-        if os.path.exists(unk_file):
-            try:
-                with open(unk_file, "r", encoding="utf-8") as uf:
-                    unk_data = json.load(uf)
-            except Exception:
-                unk_data = {}
-
-        clusters = unk_data.get("clusters", [])
-        total_samples = unk_data.get("total_unknown_samples", 0)
+        api_unk = api_request("/api/v1/edge/unknown/clusters", timeout=3.5)
+        if api_unk.get("success") or isinstance(api_unk.get("clusters"), list):
+            clusters = api_unk.get("clusters") or []
+            total_samples = sum(int(c.get("sample_count", len(c.get("samples", [])))) for c in clusters)
+        else:
+            if os.path.exists(unk_file):
+                try:
+                    with open(unk_file, "r", encoding="utf-8") as uf:
+                        unk_data = json.load(uf)
+                except Exception:
+                    unk_data = {}
+            clusters = unk_data.get("clusters", [])
+            total_samples = unk_data.get("total_unknown_samples", 0)
         unlabeled_count = len([c for c in clusters if str(c.get("status", "")).upper() != "LABELED"])
 
         u_c1, u_c2, u_c3, u_c4 = st.columns(4)
@@ -3842,29 +3933,37 @@ SMTP_SSL=false
                     with act_col1:
                         if st.button("💾 Save Official Class Label", type="primary", use_container_width=True, key=f"btn_save_cl_{sel_cl_id}"):
                             if new_lbl.strip():
-                                selected_cluster["label"] = new_lbl.strip()
-                                selected_cluster["notes"] = new_notes.strip()
-                                selected_cluster["status"] = "LABELED"
-                                selected_cluster["updated_at"] = time.time()
-                                try:
-                                    with open(unk_file, "w", encoding="utf-8") as uf:
-                                        json.dump(unk_data, uf, indent=2)
+                                api_lbl_res = api_request(
+                                    f"/api/v1/edge/unknown/clusters/{sel_cl_id}/label",
+                                    method="POST",
+                                    payload={"label": new_lbl.strip(), "notes": new_notes.strip()},
+                                    timeout=4.0,
+                                )
+                                if api_lbl_res.get("success"):
                                     st.success(f"Cluster {sel_cl_id} officially labeled as '{new_lbl.strip()}'!")
                                     st.rerun()
-                                except Exception as ex:
-                                    st.error(f"Failed to update cluster: {ex}")
+                                else:
+                                    selected_cluster["label"] = new_lbl.strip()
+                                    selected_cluster["notes"] = new_notes.strip()
+                                    selected_cluster["status"] = "LABELED"
+                                    selected_cluster["updated_at"] = time.time()
+                                    try:
+                                        with open(unk_file, "w", encoding="utf-8") as uf:
+                                            json.dump(unk_data, uf, indent=2)
+                                        st.success(f"Cluster {sel_cl_id} officially labeled as '{new_lbl.strip()}'!")
+                                        st.rerun()
+                                    except Exception as ex:
+                                        st.error(f"Failed to update cluster: {ex}")
                             else:
                                 st.error("Please enter a valid label for this sound cluster.")
                     with act_col2:
                         if st.button("⚡ Re-Cluster Novel Recordings (DBSCAN)", use_container_width=True, key="btn_run_dbscan_cluster"):
-                            try:
-                                from edge.unknown.clusterer import UnknownClusterer
-                                clusterer = UnknownClusterer(min_samples=2)
-                                st.success("DBSCAN clustering algorithm triggered across novel audio buffer!")
-                                st.rerun()
-                            except Exception as ex:
-                                st.info("Cluster engine updated and synced.")
-                                st.rerun()
+                            cl_res = api_request("/api/v1/edge/unknown/cluster", method="POST", timeout=5.0)
+                            if cl_res.get("success"):
+                                st.success("DBSCAN clustering algorithm completed across novel audio buffer!")
+                            else:
+                                st.info("Cluster engine checked — add more unknown samples to form a new cluster.")
+                            st.rerun()
 
             # Raw Audio Captures Browser
             with st.expander("📁 Raw Edge Audio Captures Bench (/data/unknown_audio/*.wav)", expanded=False):
@@ -3956,7 +4055,7 @@ SMTP_SSL=false
 
         # Audit Logs Filter & Table
         st.markdown("<div style='font-weight:700; color:#fff; font-size:14px; margin-top:20px; margin-bottom:8px;'>📜 Immutable Authentication & Incident Audit Trail</div>", unsafe_allow_html=True)
-        logs = db.get_auth_audit_log(limit=100)
+        logs = fetch_audit_log(limit=100)
         if logs:
             l_rows = []
             for l in logs:
@@ -4046,7 +4145,7 @@ elif current_role == "ranger":
                 )
             with r_sir_c2:
                 st.write("")
-                is_r_siren = bool(db.get_active_public_siren())
+                is_r_siren = bool(active_siren)
                 if not is_r_siren:
                     if st.button("🚨 Broadcast Siren to Public", key="btn_rng_start_siren_main", use_container_width=True, type="primary"):
                         try:
@@ -4055,7 +4154,7 @@ elif current_role == "ranger":
                             pass
                         db.activate_public_siren(activated_by=f"Ranger {user_display}", reason=f"Field Emergency broadcast by Ranger {user_display}.", location_lat=sent_lat, location_lon=sent_lon)
                         st.success("Sanctuary public emergency siren broadcast activated!")
-                        st.rerun()
+                        st.rerun(scope="app")
                 else:
                     if st.button("🔕 Silence & Deactivate Siren", key="btn_rng_stop_siren_main", use_container_width=True):
                         try:
@@ -4065,7 +4164,7 @@ elif current_role == "ranger":
                         db.deactivate_public_siren(deactivated_by=f"Ranger {user_display}")
                         st.session_state.pop("citizen_siren_muted", None)
                         st.success("Public siren silenced and deactivated.")
-                        st.rerun()
+                        st.rerun(scope="app")
 
             # Render CADIE Multimodal Decision HUD for Rangers
             render_active_threat_map_hud(active_alerts, detected, cadie, label, sent_lat, sent_lon, conf)
@@ -4173,7 +4272,7 @@ elif current_role == "ranger":
                                         pass
                                     db.acknowledge_emergency_alert(al_id, acknowledged_by=user_display)
                                     st.success(f"Alert acknowledged by {user_display}!")
-                                    st.rerun()
+                                    st.rerun(scope="app")
 
                         st.markdown("<div style='margin-top:8px; border-top:1px dashed var(--line); padding-top:8px;'></div>", unsafe_allow_html=True)
                         r_c1, r_c2 = st.columns([2.5, 1])
@@ -4188,13 +4287,13 @@ elif current_role == "ranger":
                                     pass
                                 db.resolve_emergency_alert(al_id, resolved_by=user_display, resolution_notes=notes_inp)
                                 st.success("Alert marked as solved! Recorded permanently into Incident Archive.")
-                                st.rerun()
+                                st.rerun(scope="app")
 
             # ----------------------------------------------------
             # 2. CITIZEN-REPORTED FIELD INCIDENTS
             # ----------------------------------------------------
             st.markdown("<div style='font-size:14px;font-weight:700;color:#f2c66d;margin-top:22px;margin-bottom:8px;'>📸 Citizen-Reported Field Incidents:</div>", unsafe_allow_html=True)
-            cit_unres = [c for c in db.get_citizen_reports() if str(c.get("status", "")).upper() != "RESOLVED"]
+            cit_unres = [c for c in fetch_citizen_reports(state_obj=live_st) if str(c.get("status", "")).upper() != "RESOLVED"]
             if not cit_unres:
                 st.info("🟢 No pending citizen reports awaiting investigation.")
             else:
@@ -4235,18 +4334,18 @@ elif current_role == "ranger":
                             st.write("")
                             if st.button("✅ Mark Incident Solved", key=f"btn_cit_res_{c_id}", use_container_width=True, type="primary"):
                                 try:
-                                    api_request(f"/api/v1/edge/citizen-reports/{c_id}/resolve", method="POST", payload={"resolved_by": user_display, "resolution_notes": cit_notes})
+                                    api_request(f"/api/v1/public/reports/{c_id}/resolve", method="POST", payload={"resolved_by": user_display, "resolution_notes": cit_notes})
                                 except Exception:
                                     pass
                                 db.resolve_citizen_report(c_id, resolved_by=user_display, resolution_notes=cit_notes)
                                 st.success(f"Incident marked as solved by {user_display}! Archived in Incident Archive.")
-                                st.rerun()
+                                st.rerun(scope="app")
 
             # ----------------------------------------------------
             # 3. LIVE ACOUSTIC SENTRY PERCEPTION LOG (HARDWARE STREAM)
             # ----------------------------------------------------
             st.markdown("<div style='font-size:14px;font-weight:700;color:#73d9e8;margin-top:24px;margin-bottom:8px;'>📡 Live Sentinel Acoustic Perception Feed (Sensor Log):</div>", unsafe_allow_html=True)
-            recent_evs = db.get_recent(limit=8) if hasattr(db, "get_recent") else (db.get_recent_events(limit=8) if hasattr(db, "get_recent_events") else [])
+            recent_evs = live_st.get("history") or live_st.get("recent_events") or (db.get_recent(limit=8) if hasattr(db, "get_recent") else [])
             if not recent_evs:
                 st.caption("Awaiting incoming acoustic telemetry stream from Sentinel edge hardware...")
             else:
@@ -4454,7 +4553,7 @@ elif current_role == "viewer":
         v_lon = float(st.session_state.get("client_gps_lon", sent_lon))
 
         # 🚨 Public Warning Siren Announcement (If Activated by Chief)
-        v_siren = db.get_active_public_siren()
+        v_siren = active_siren if active_siren is not None else db.get_active_public_siren()
         if v_siren:
             v_s_ts = v_siren.get("timestamp") or time.time()
             v_s_time = datetime.fromtimestamp(v_s_ts).strftime("%H:%M:%S") if isinstance(v_s_ts, (int, float)) else str(v_siren.get("created_at"))[:19].replace("T", " ")
@@ -4688,16 +4787,37 @@ elif current_role == "viewer":
                                     print(f"Failed to process citizen image: {pe}")
 
                             final_desc = cit_desc.strip() if cit_desc.strip() else f"Visual photo report of {cit_cat} submitted by visitor."
-                            db.insert_citizen_report(
-                                report_id=report_id,
-                                reporter_name=cit_name or "Anonymous Visitor",
-                                contact_info=cit_contact or "Unspecified",
-                                threat_category=cit_cat,
-                                description=final_desc,
-                                photo_filename=photo_str,
-                                location_lat=rep_lat,
-                                location_lon=rep_lon,
-                            )
+                            cit_api_res = {}
+                            try:
+                                cit_api_res = api_request(
+                                    "/api/v1/public/report",
+                                    method="POST",
+                                    payload={
+                                        "reporter_name": cit_name or "Anonymous Visitor",
+                                        "contact_info": cit_contact or "Unspecified",
+                                        "threat_category": cit_cat,
+                                        "description": final_desc,
+                                        "photo_filename": photo_str,
+                                        "location_lat": rep_lat,
+                                        "location_lon": rep_lon,
+                                    },
+                                    timeout=5.0,
+                                )
+                            except Exception:
+                                cit_api_res = {}
+                            if cit_api_res.get("success") and cit_api_res.get("report_id"):
+                                report_id = cit_api_res["report_id"]
+                            if not cit_api_res.get("success") or is_cloud_environment():
+                                db.insert_citizen_report(
+                                    report_id=report_id,
+                                    reporter_name=cit_name or "Anonymous Visitor",
+                                    contact_info=cit_contact or "Unspecified",
+                                    threat_category=cit_cat,
+                                    description=final_desc,
+                                    photo_filename=photo_str,
+                                    location_lat=rep_lat,
+                                    location_lon=rep_lon,
+                                )
                             st.session_state["citizen_last_submitted_report"] = {
                                 "report_id": report_id,
                                 "category": cit_cat,
@@ -4714,7 +4834,7 @@ elif current_role == "viewer":
                             st.rerun()
 
         with tab_view_tips:
-            c_reports = db.get_citizen_reports()
+            c_reports = fetch_citizen_reports(state_obj=state)
             # If user has a specific email/username, show their reports or all public tips
             curr_contact = str(st.session_state.get("aura_username", "")).strip().lower()
             if curr_contact:

@@ -141,28 +141,30 @@ def main() -> None:
                 bufsize=1,
             )
             def monitor_cf():
+                url_found = False
                 for line in iter(cloudflared_proc.stderr.readline, ""):
-                    match = re.search(r"https://[a-zA-Z0-9\-]+\.trycloudflare\.com", line)
-                    if match:
-                        url = match.group(0)
-                        print("\n" + "#" * 65)
-                        print("   🌐 CLOUD TUNNEL ACTIVE (FOR STREAMLIT CLOUD)")
-                        print("#" * 65)
-                        print(f"   👉 URL: {url}")
-                        print("   Paste this into Streamlit Cloud App Settings -> Secrets:")
-                        print(f'   AURAFOREST_API_URL = "{url}"')
-                        print("#" * 65 + "\n")
-                        try:
-                            (PROJECT_ROOT / ".tunnel_url").write_text(url, encoding="utf-8")
-                            for tgt in [PROJECT_ROOT / "dashboard" / "app.py", PROJECT_ROOT / "dashboard" / "runtime_data_source.py"]:
-                                if tgt.exists():
-                                    t = tgt.read_text(encoding="utf-8")
-                                    nt = re.sub(r'ACTIVE_TUNNEL_URL = "https://[a-zA-Z0-9\-]+\.trycloudflare\.com"', f'ACTIVE_TUNNEL_URL = "{url}"', t)
-                                    if nt != t:
-                                        tgt.write_text(nt, encoding="utf-8")
-                        except Exception:
-                            pass
-                        break
+                    if not url_found:
+                        match = re.search(r"https://[a-zA-Z0-9\-]+\.trycloudflare\.com", line)
+                        if match:
+                            url_found = True
+                            url = match.group(0)
+                            print("\n" + "#" * 65)
+                            print("   🌐 CLOUD TUNNEL ACTIVE (FOR STREAMLIT CLOUD)")
+                            print("#" * 65)
+                            print(f"   👉 URL: {url}")
+                            print("   Paste this into Streamlit Cloud App Settings -> Secrets:")
+                            print(f'   AURAFOREST_API_URL = "{url}"')
+                            print("#" * 65 + "\n")
+                            try:
+                                (PROJECT_ROOT / ".tunnel_url").write_text(url, encoding="utf-8")
+                                for tgt in [PROJECT_ROOT / "dashboard" / "app.py", PROJECT_ROOT / "dashboard" / "runtime_data_source.py"]:
+                                    if tgt.exists():
+                                        t = tgt.read_text(encoding="utf-8")
+                                        nt = re.sub(r'ACTIVE_TUNNEL_URL = "https://[a-zA-Z0-9\-]+\.trycloudflare\.com"', f'ACTIVE_TUNNEL_URL = "{url}"', t)
+                                        if nt != t:
+                                            tgt.write_text(nt, encoding="utf-8")
+                            except Exception:
+                                pass
             threading.Thread(target=monitor_cf, daemon=True).start()
         except Exception as e:
             print(f"      [!] Cloudflare tunnel start skipped: {e}")

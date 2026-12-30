@@ -1714,6 +1714,13 @@ class RuntimeDatabase:
         decision_json = json.dumps(alert_data.get("decision") or {})
         status = str(alert_data.get("status") or "DISPATCHED")
         created_at = str(alert_data.get("created_at") or datetime.utcnow().isoformat() + "Z")
+        acknowledged_at = alert_data.get("acknowledged_at")
+        acknowledged_by = alert_data.get("acknowledged_by")
+        resolved_at = alert_data.get("resolved_at")
+        resolved_by = alert_data.get("resolved_by")
+        resolution_notes = alert_data.get("resolution_notes")
+        assigned_ranger_id = alert_data.get("assigned_ranger_id")
+        assigned_ranger_name = alert_data.get("assigned_ranger_name")
 
         with self._connect() as connection:
             connection.execute(
@@ -1722,15 +1729,19 @@ class RuntimeDatabase:
                     alert_id, device_id, timestamp, threat_type, risk_level,
                     confidence, location_lat, location_lon, message,
                     channels_json, decision_json, status, created_at,
-                    acknowledged_at, acknowledged_by
+                    acknowledged_at, acknowledged_by,
+                    resolved_at, resolved_by, resolution_notes,
+                    assigned_ranger_id, assigned_ranger_name
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     alert_id, device_id, ts, threat_type, risk_level,
                     confidence, lat, lon, message,
                     channels_json, decision_json, status, created_at,
-                    None, None
+                    acknowledged_at, acknowledged_by,
+                    resolved_at, resolved_by, resolution_notes,
+                    assigned_ranger_id, assigned_ranger_name,
                 ),
             )
             connection.commit()

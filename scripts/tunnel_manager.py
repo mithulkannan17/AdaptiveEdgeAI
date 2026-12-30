@@ -76,9 +76,13 @@ def main():
 
     print("\n[✓] Tunnel running. Press Ctrl+C to terminate.")
     try:
+        # Continuously drain stderr so cloudflared never blocks on a full pipe
+        for _ in iter(proc.stderr.readline, ""):
+            pass
         proc.wait()
     except KeyboardInterrupt:
         proc.terminate()
 
 if __name__ == "__main__":
     main()
+

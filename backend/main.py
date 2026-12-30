@@ -2190,7 +2190,14 @@ def dashboard_snapshot(
         siren = None
 
     try:
-        citizen_reports = database.get_citizen_reports()
+        raw_reports = database.get_citizen_reports(limit=25)
+        citizen_reports = []
+        for rep in raw_reports:
+            item = dict(rep)
+            p_val = str(item.get("photo_filename") or "")
+            if p_val.startswith("data:image"):
+                item["photo_filename"] = "attached_photo"
+            citizen_reports.append(item)
     except Exception:
         citizen_reports = []
 
@@ -3333,6 +3340,42 @@ def update_citizen_report_status(
     }
 
 
+class DispatchCitizenReportRequest(BaseModel):
+    ranger_id: str | None = None
+    ranger_name: str | None = None
+    dispatched_by: str = "Chief Ranger"
+    notes: str = "Patrol unit dispatched to citizen coordinates"
+
+
+@app.post(
+    "/api/v1/public/reports/{report_id}/dispatch"
+)
+def dispatch_citizen_report(
+    report_id: str,
+    payload: DispatchCitizenReportRequest = Body(default_factory=DispatchCitizenReportRequest),
+):
+    """Dispatch a field ranger unit to a citizen report."""
+    success = database.dispatch_citizen_report(
+        report_id=report_id,
+        ranger_id=payload.ranger_id,
+        ranger_name=payload.ranger_name,
+        dispatched_by=payload.dispatched_by,
+        notes=payload.notes,
+    )
+    if not success:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Report '{report_id}' not found.",
+        )
+    return {
+        "success": True,
+        "report_id": report_id,
+        "status": "DISPATCHED",
+        "assigned_ranger_id": payload.ranger_id,
+        "assigned_ranger_name": payload.ranger_name,
+    }
+
+
 @app.post(
     "/api/v1/public/reports/{report_id}/resolve"
 )
@@ -3341,28 +3384,37 @@ def resolve_citizen_report(
     payload: ResolveCitizenReportRequest = Body(default_factory=ResolveCitizenReportRequest),
 ):
     """Mark a citizen-reported incident as resolved by Field Ranger."""
-    success = database.update_citizen_report_status(
+    success = database.resolve_citizen_report(
         report_id=report_id,
-        status="RESOLVED",
-        notes=payload.resolution_notes,
+        resolved_by=payload.resolved_by,
+        resolution_notes=payload.resolution_notes,
     )
     if not success:
         raise HTTPException(
             status_code=404,
             detail=f"Report '{report_id}' not found.",
         )
-    database.insert_auth_audit_log(
-        username=payload.resolved_by,
-        role="ranger",
-        action="RESOLVE_CITIZEN_REPORT",
-        details=f"Citizen report {report_id} resolved: {payload.resolution_notes}",
-    )
     return {
         "success": True,
         "report_id": report_id,
         "status": "RESOLVED",
         "resolved_by": payload.resolved_by,
         "notes": payload.resolution_notes,
+    }
+
+
+@app.get(
+    "/api/v1/edge/incidents/resolved"
+)
+def get_resolved_incidents(
+    limit: int = 200,
+):
+    """Retrieve unified archive of resolved emergency alerts and citizen reports."""
+    incidents = database.get_all_resolved_incidents(limit=limit)
+    return {
+        "success": True,
+        "count": len(incidents),
+        "incidents": incidents,
     }
 
 
