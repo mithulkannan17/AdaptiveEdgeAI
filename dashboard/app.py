@@ -235,6 +235,11 @@ st.markdown(
     --status-red-dim: rgba(239, 68, 68, 0.12);
     --status-sky: #38bdf8;
     --status-sky-dim: rgba(56, 189, 248, 0.12);
+    --green: var(--brand-emerald);
+    --line: var(--border-subtle);
+    --muted: var(--text-muted);
+    --status-green: var(--brand-emerald);
+    --status-blue: var(--status-sky);
 }
 
 html, body, [class*="css"] {
@@ -305,10 +310,9 @@ div[data-testid="stRadio"] label:has(input:checked) {
     background: var(--surface-1);
     border: 1px solid var(--border-subtle);
     border-radius: 10px;
-    padding: 14px 16px;
-    min-height: 112px;
+    padding: 13px 15px;
+    min-height: 104px;
     contain: layout style;
-    transition: border-color 0.2s ease;
     transition: border-color 0.2s ease, background 0.2s ease;
     margin-bottom: 12px;
 }
@@ -435,7 +439,79 @@ div[data-testid="stRadio"] label:has(input:checked) {
     padding: 16px 18px;
     margin-bottom: 14px;
     contain: layout style;
-    transition: border-color 0.25s ease;
+    transition: border-color 0.2s ease;
+}
+
+.sensor-card {
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    contain: layout style;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.sensor-card:hover {
+    border-color: var(--border-hover);
+    background: var(--surface-2);
+}
+
+.sensor-card-warn {
+    border-color: rgba(245, 158, 11, 0.55);
+    background: #17140d;
+}
+
+.sensor-card-crit {
+    border-color: rgba(239, 68, 68, 0.6);
+    background: #191013;
+}
+
+.sensor-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.sensor-title {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+}
+
+.sensor-bus {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-subtle);
+    padding: 2px 7px;
+    border-radius: 4px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.sensor-reading {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-top: 8px;
+    letter-spacing: -0.02em;
+}
+
+.sensor-unit {
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.sensor-meta {
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 4px;
 }
 
 .panel-title {
@@ -1594,18 +1670,18 @@ with st.sidebar:
     batt_v = safe_num(telemetry.get("battery_voltage", 0.0))
     st.markdown(
         f"""
-        <div class="panel" style="padding:12px; margin-top:16px; margin-bottom:12px; border-radius:12px; background:rgba(16, 26, 31, 0.85);">
+        <div class="panel" style="padding:12px 14px; margin-top:14px; margin-bottom:10px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span class="metric-label">NODE ID</span>
-                <span style="font-family:monospace; font-size:11px; font-weight:700; color:var(--green);">{device_id}</span>
+                <span style="font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:600; color:var(--brand-emerald);">{device_id}</span>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
                 <span class="metric-label">CORE STATE</span>
-                <span style="font-family:monospace; font-size:10px; color:#7cf0b2; font-weight:600;">ONLINE ●</span>
+                <span style="font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--brand-emerald); font-weight:600;">ONLINE</span>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
                 <span class="metric-label">BATTERY</span>
-                <span style="font-family:monospace; font-size:10px; color:#73d9e8; font-weight:600;">{batt_pct:.1f}% ({batt_v:.2f}V)</span>
+                <span style="font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-secondary); font-weight:600;">{batt_pct:.1f}% ({batt_v:.2f}V)</span>
             </div>
         </div>
         """,
@@ -1867,16 +1943,13 @@ def render_live_emergency_and_siren_banner():
 
         st.markdown(
             f'''
-            <div style="background:linear-gradient(135deg, rgba(239,68,68,0.35), rgba(185,28,28,0.48));border:2.5px solid #ef4444;border-radius:14px;padding:18px 22px;margin-bottom:12px;box-shadow:0 0 35px rgba(239,68,68,0.55);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-                <div style="display:flex;align-items:center;gap:14px;">
-                    <span style="font-size:38px;">🚨</span>
-                    <div>
-                        <div style="font-size:18px;font-weight:800;color:#ef4444;letter-spacing:0.04em;">EMERGENCY PUBLIC WARNING SIREN BROADCASTING ACROSS ALL SECTORS</div>
-                        <div style="font-size:15px;font-weight:700;color:#ffffff;margin-top:2px;">REASON: {s_reason}</div>
-                        <div style="font-size:12px;color:#fca5a5;margin-top:2px;">Triggered at: <b>{s_time_str}</b> · Immediate Sanctuary-Wide Warning</div>
-                        <div style="font-size:12px;color:#e2e8f0;margin-top:6px;background:rgba(0,0,0,0.35);padding:6px 12px;border-radius:6px;">
-                            ⚠️ <b>INSTRUCTION:</b> Evacuate active trails immediately. Follow sector patrol rangers toward designated safe muster points.
-                        </div>
+            <div class="emergency-banner-critical" style="border-width:1.5px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <div style="font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; color:var(--status-red); letter-spacing:0.06em;">SANCTUARY-WIDE PUBLIC EMERGENCY SIREN ACTIVE</div>
+                    <div style="font-size:15px; font-weight:600; color:var(--text-primary); margin-top:4px;">Reason: {s_reason}</div>
+                    <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Triggered at <b>{s_time_str}</b> · Immediate evacuation directive in effect</div>
+                    <div style="font-size:12px; color:var(--text-primary); margin-top:8px; background:rgba(0,0,0,0.28); padding:6px 10px; border-radius:6px; border:1px solid rgba(239,68,68,0.25);">
+                        <b>Instruction:</b> Evacuate active trails immediately and follow patrol rangers to designated muster points.
                     </div>
                 </div>
             </div>
@@ -2090,16 +2163,16 @@ def render_geolocation_sentry(title: str = "LIVE DEVICE GPS SENTRY", auto_captur
     )
 
     geo_html = f"""
-    <div style="background: linear-gradient(135deg, rgba(16, 32, 38, 0.95), rgba(8, 18, 22, 0.98)); border: 1.5px solid rgba(124, 240, 178, 0.45); border-radius: 12px; padding: 10px 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
+    <div style="background: #111720; border: 1px solid #202b3a; border-radius: 10px; padding: 10px 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
         <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="display: inline-block; width: 10px; height: 10px; background: #7cf0b2; border-radius: 50%; box-shadow: 0 0 10px #7cf0b2;"></span>
+            <span style="display: inline-block; width: 8px; height: 8px; background: #10b981; border-radius: 50%;"></span>
             <div>
-                <div style="color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.04em;">📍 {title}</div>
-                <div id="auraGpsLabel" style="color: #7cf0b2; font-family: 'JetBrains Mono', monospace; font-size: 11px; margin-top: 2px;">{status_init}</div>
+                <div style="color: #f1f5f9; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.02em;">{title}</div>
+                <div id="auraGpsLabel" style="color: #94a3b8; font-family: 'JetBrains Mono', monospace; font-size: 11px; margin-top: 2px;">{status_init}</div>
             </div>
         </div>
-        <button id="auraGpsBtn" onclick="requestBrowserGps()" style="background: linear-gradient(135deg, #7cf0b2, #73d9e8); color: #060a0c; font-weight: 800; font-size: 11px; border: none; border-radius: 8px; padding: 7px 16px; cursor: pointer; font-family: sans-serif; transition: all 0.2s; box-shadow: 0 2px 10px rgba(124,240,178,0.35);">
-            📡 Capture My Live GPS
+        <button id="auraGpsBtn" onclick="requestBrowserGps()" style="background: #161e29; color: #f1f5f9; font-weight: 600; font-size: 11px; border: 1px solid #334358; border-radius: 8px; padding: 7px 14px; cursor: pointer; font-family: 'Inter', sans-serif; transition: border-color 0.2s;">
+            Capture Live GPS
         </button>
     </div>
     <script>
@@ -2876,24 +2949,24 @@ if current_role == "admin":
                 or (str(cadie.get("action", "")).upper() == "DISPATCH_RANGERS_SMOKE_ALERT" and (mq2_val >= 500 or mq2_v >= 0.40))
             )
 
-            # 🚨 PROMINENT SMOKE & FIRE HAZARD ALERT BANNER
+            # PROMINENT SMOKE & FIRE HAZARD ALERT BANNER
             if is_smoke_detected:
                 smoke_sev = "CRITICAL EMERGENCY" if (mq2_v >= 1.2 or mq2_val >= 1000 or "fire" in label.lower()) else "HIGH ANOMALY WARNING"
                 st.markdown(
                     f"""
-                    <div class="panel" style="background: linear-gradient(135deg, rgba(255, 77, 77, 0.28), rgba(254, 202, 87, 0.16)); border: 2px solid #ff4d4d; border-radius: 14px; padding: 18px 24px; margin-bottom: 20px; box-shadow: 0 0 35px rgba(255, 77, 77, 0.45);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-family:monospace; font-size:12px; font-weight:800; color:#ff7070; letter-spacing:1px;">🚨 {smoke_sev} · ACTIVE SMOKE / COMBUSTIBLE GAS DETECTED</span>
-                            <span style="background:#ff4d4d; color:#fff; font-size:10px; font-weight:800; padding:4px 12px; border-radius:6px; box-shadow:0 0 12px #ff4d4d;">IMMEDIATE ATTENTION</span>
+                    <div class="emergency-banner-critical" style="border-width:1.5px; margin-bottom:18px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <span style="font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; color:var(--status-red); letter-spacing:0.06em;">{smoke_sev} · SMOKE / COMBUSTIBLE GAS DETECTED</span>
+                            <span style="background:var(--status-red); color:#fff; font-size:10px; font-weight:700; padding:3px 10px; border-radius:4px;">IMMEDIATE ATTENTION</span>
                         </div>
-                        <div style="font-size:22px; font-weight:800; color:#fff; margin-top:10px;">
-                            🔥 Canopy Combustion Smoke / Flame Gas Anomaly on Node [{device_id}]
+                        <div style="font-size:18px; font-weight:700; color:var(--text-primary); margin-top:8px;">
+                            Canopy Combustion Smoke / Flame Gas Anomaly on Node [{device_id}]
                         </div>
-                        <div style="font-size:13px; color:#e0e0e0; margin-top:6px; line-height:1.6;">
-                            <b>Active Telemetry:</b> MQ-2 Smoke Sensor: <span style="color:#ffc300; font-weight:700;">{int(mq2_val)} ADC ({mq2_v:.3f} V)</span> · Air Index: <span style="color:#ff7070; font-weight:700;">{gas_status}</span> · CADIE Recommendation: <span style="color:#7cf0b2; font-weight:700;">{cadie.get("action", "DISPATCH_RANGERS_SMOKE_ALERT")}</span>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-top:6px; line-height:1.5;">
+                            <b>Active Telemetry:</b> MQ-2 Smoke Sensor: <span style="color:var(--status-amber); font-weight:600;">{int(mq2_val)} ADC ({mq2_v:.3f} V)</span> · Air Index: <span style="color:var(--status-red); font-weight:600;">{gas_status}</span> · CADIE Action: <span style="color:var(--brand-emerald); font-weight:600;">{cadie.get("action", "DISPATCH_RANGERS_SMOKE_ALERT")}</span>
                         </div>
-                        <div style="margin-top:10px; font-size:12px; color:#f2c66d; font-family:monospace;">
-                            ⚠️ Thermal context: {safe_num(telemetry.get('temperature')):.1f}°C · Humidity: {safe_num(telemetry.get('humidity')):.1f}% · Multimodal Corroboration Confirmed
+                        <div style="margin-top:8px; font-size:11px; color:var(--text-muted); font-family:'JetBrains Mono',monospace;">
+                            Thermal context: {safe_num(telemetry.get('temperature')):.1f}°C · Humidity: {safe_num(telemetry.get('humidity')):.1f}% · Multimodal Corroboration Confirmed
                         </div>
                     </div>
                     """,
@@ -2916,20 +2989,17 @@ if current_role == "admin":
             with c6:
                 metric("Atmosphere / Gas", gas_status, gas_sub, "MQ-2 / MQ-135 Gas Sensors", accent="emerald" if gas_status == "NOMINAL" else "coral", icon="🧪")
 
-            # 🚨 Public Warning Siren & CADIE Live Status Banner
+            # Public Warning Siren & CADIE Live Status Banner
             if active_siren:
                 s_ts_raw = active_siren.get("timestamp") or time.time()
                 s_time_str = datetime.fromtimestamp(s_ts_raw).strftime("%H:%M:%S") if isinstance(s_ts_raw, (int, float)) else str(active_siren.get("created_at"))[:19].replace("T", " ")
                 st.markdown(
                     f'''
-                    <div style="background:linear-gradient(135deg, rgba(239,68,68,0.22), rgba(185,28,28,0.32));border:2px solid #ef4444;border-radius:12px;padding:14px 18px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-                        <div style="display:flex;align-items:center;gap:14px;">
-                            <span style="font-size:32px;">🚨</span>
-                            <div>
-                                <div style="font-size:15px;font-weight:800;color:#ef4444;letter-spacing:0.04em;">PUBLIC EMERGENCY SIREN BROADCASTING ACROSS ALL SECTORS</div>
-                                <div style="font-size:13px;font-weight:700;color:#ffffff;margin-top:2px;">REASON: {active_siren.get("reason")}</div>
-                                <div style="font-size:11px;color:#fca5a5;margin-top:2px;">Triggered at: {s_time_str} · All visitors and rangers alerted</div>
-                            </div>
+                    <div class="emergency-banner-critical" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+                        <div>
+                            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:var(--status-red);letter-spacing:0.06em;">PUBLIC EMERGENCY SIREN ACTIVE</div>
+                            <div style="font-size:14px;font-weight:600;color:var(--text-primary);margin-top:3px;">Reason: {active_siren.get("reason")}</div>
+                            <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Triggered at {s_time_str} · All sector portals notified</div>
                         </div>
                     </div>
                     ''',
@@ -2999,7 +3069,7 @@ if current_role == "admin":
                                 <span class="event-caption">MODEL RAW CONFIDENCE</span>
                                 <span class="confidence" style="color:{conf_color}">{confidence(conf)}</span>
                             </div>
-                            <div class="bar"><div style="width:{max(0,min(100,conf*100))}%;background:{conf_color};box-shadow:0 0 10px {conf_color}"></div></div>
+                            <div class="bar"><div style="width:{max(0,min(100,conf*100))}%;background:{conf_color};"></div></div>
                         </div>
                     </div>
                     """,
@@ -3106,20 +3176,20 @@ if current_role == "admin":
             st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
             # ------------------------------------------------------
-            # 🔬 LIVE HARDWARE COMPONENT SENSOR SUITE (ALL SENSORS SHOW EXACT READINGS)
+            # LIVE HARDWARE COMPONENT SENSOR SUITE
             # ------------------------------------------------------
             hw_meta = live_state.get("hardware_readings") if isinstance(live_state.get("hardware_readings"), dict) else {}
             hw_is_live = bool(hw_meta.get("is_live", False))
             hw_age = hw_meta.get("age_seconds")
             hw_badge = (
-                f"<span style='color:#7cf0b2;font-weight:700;'>● LIVE STREAM ({hw_age:.0f}s ago)</span>"
+                f"<span style='color:var(--brand-emerald);font-weight:600;'>● LIVE STREAM ({hw_age:.0f}s ago)</span>"
                 if hw_is_live and hw_age is not None
-                else ("<span style='color:#f2c66d;font-weight:700;'>● STANDBY / CACHED TELEMETRY</span>")
+                else ("<span style='color:var(--status-amber);font-weight:600;'>● STANDBY / CACHED</span>")
             )
-            st.markdown('<div class="section"><div class="section-title">Live Hardware Component Sensor Suite (ESP32-S3 Bus)</div><div class="section-meta">EACH COMPONENT TELEMETRY READING · 12-BIT ADC, I2C & I2S DMA BUS</div></div>', unsafe_allow_html=True)
+            st.markdown('<div class="section"><div class="section-title">Live Hardware Component Sensor Suite (ESP32-S3 Bus)</div><div class="section-meta">HARDWARE TELEMETRY BUS · 12-BIT ADC, I2C & I2S DMA</div></div>', unsafe_allow_html=True)
             st.markdown(
-                f"<div style='font-family:monospace;font-size:11px;color:#829a97;margin:-8px 0 12px 0;'>"
-                f"Hardware Readings API: <a href='{AURA_API_URL}/api/v1/hardware/readings' target='_blank' style='color:#73d9e8;text-decoration:none;'><code>{AURA_API_URL}/api/v1/hardware/readings</code></a> · {hw_badge}"
+                f"<div style='font-family:\"JetBrains Mono\",monospace;font-size:11px;color:var(--text-muted);margin:-8px 0 12px 0;'>"
+                f"Readings API: <a href='{AURA_API_URL}/api/v1/hardware/readings' target='_blank' style='color:var(--status-sky);text-decoration:none;'><code>{AURA_API_URL}/api/v1/hardware/readings</code></a> · {hw_badge}"
                 f"</div>",
                 unsafe_allow_html=True,
             )
@@ -3131,12 +3201,18 @@ if current_role == "admin":
             gps_fix = str(loc.get("source", "GPS_FIX" if gps_sats > 3 else "BASE_LOCK")).upper()
 
             mq2_pct = min(100.0, (mq2_val / 4095.0) * 100.0) if mq2_val > 0 else 0.0
-            mq2_status = "SMOKE / FIRE ANOMALY" if (mq2_v > 1.2 or mq2_val > 800) else ("ELEVATED TRACE" if (mq2_v > 0.50 or mq2_val > 400) else "CLEAR / NOMINAL")
-            mq2_color = "#ff7070" if (mq2_v > 1.2 or mq2_val > 800) else ("#f2c66d" if (mq2_v > 0.50 or mq2_val > 400) else "#7cf0b2")
+            mq2_is_crit = (mq2_v > 1.2 or mq2_val > 800)
+            mq2_is_warn = (mq2_v > 0.50 or mq2_val > 400)
+            mq2_status = "SMOKE / FIRE ANOMALY" if mq2_is_crit else ("ELEVATED TRACE" if mq2_is_warn else "CLEAR / NOMINAL")
+            mq2_color = "#ef4444" if mq2_is_crit else ("#f59e0b" if mq2_is_warn else "#10b981")
+            mq2_card_cls = "sensor-card sensor-card-crit" if mq2_is_crit else ("sensor-card sensor-card-warn" if mq2_is_warn else "sensor-card")
 
             mq135_pct = min(100.0, (mq135_val / 4095.0) * 100.0) if mq135_val > 0 else 0.0
-            mq135_status = "POLLUTION / VOC SPIKE" if mq135_v > 1.5 else ("SLIGHT VOC TRACE" if mq135_v > 0.8 else "CLEAN FOREST AIR")
-            mq135_color = "#ff7070" if mq135_v > 1.5 else ("#f2c66d" if mq135_v > 0.8 else "#73d9e8")
+            mq135_is_crit = mq135_v > 1.5
+            mq135_is_warn = mq135_v > 0.8
+            mq135_status = "POLLUTION / VOC SPIKE" if mq135_is_crit else ("SLIGHT VOC TRACE" if mq135_is_warn else "CLEAN FOREST AIR")
+            mq135_color = "#ef4444" if mq135_is_crit else ("#f59e0b" if mq135_is_warn else "#38bdf8")
+            mq135_card_cls = "sensor-card sensor-card-crit" if mq135_is_crit else ("sensor-card sensor-card-warn" if mq135_is_warn else "sensor-card")
 
             temp_val = safe_num(telemetry.get("temperature", 28.5))
             hum_val = safe_num(telemetry.get("humidity", 55.0))
@@ -3144,29 +3220,30 @@ if current_role == "admin":
             batt_pct = safe_num(telemetry.get("battery_percent", 88.0))
             batt_v = safe_num(telemetry.get("battery_voltage", 4.12))
             mic_lvl = safe_num(telemetry.get("microphone_level", 520.0))
+            temp_card_cls = "sensor-card sensor-card-warn" if temp_val >= 38 else "sensor-card"
 
             # Row 1: Gas & Climate Sensors
             col_s1, col_s2, col_s3 = st.columns(3)
             with col_s1:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; min-height:142px; border:1.5px solid {mq2_color}; border-radius:12px; background:rgba(16,28,32,0.92);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-family:monospace; font-size:11px; font-weight:700; color:{mq2_color};">🔥 MQ-2 SMOKE & COMBUSTIBLES</span>
-                            <span style="font-size:10px; background:rgba(255,255,255,0.08); padding:2px 8px; border-radius:4px; color:#fff;">GPIO 1 (ADC1)</span>
+                    <div class="{mq2_card_cls}" style="min-height:132px;">
+                        <div class="sensor-head">
+                            <span class="sensor-title">MQ-2 SMOKE &amp; COMBUSTIBLES</span>
+                            <span class="sensor-bus">GPIO 1 · ADC1</span>
                         </div>
-                        <div style="font-size:22px; font-weight:800; color:#fff; margin-top:6px;">
-                            {int(mq2_val)} <span style="font-size:12px; color:var(--text-secondary); font-weight:500;">ADC ({mq2_v:.3f} V)</span>
+                        <div class="sensor-reading">
+                            {int(mq2_val)} <span class="sensor-unit">ADC ({mq2_v:.3f} V)</span>
                         </div>
-                        <div style="font-size:11px; color:{mq2_color}; font-weight:700; margin-top:4px;">
-                            STATUS: {mq2_status}
+                        <div class="sensor-meta" style="color:{mq2_color};">
+                            {mq2_status}
                         </div>
                         <div style="margin-top:8px;">
-                            <div style="display:flex; justify-content:space-between; font-size:10px; color:#829a97; margin-bottom:3px;">
-                                <span>Sensor Load (0-4095)</span>
+                            <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-bottom:3px;">
+                                <span>ADC Load (0–4095)</span>
                                 <span>{mq2_pct:.1f}%</span>
                             </div>
-                            <div class="bar"><div style="width:{max(2, min(100, mq2_pct))}%; background:{mq2_color}; box-shadow:0 0 10px {mq2_color};"></div></div>
+                            <div class="bar"><div style="width:{max(2, min(100, mq2_pct))}%; background:{mq2_color};"></div></div>
                         </div>
                     </div>
                     """,
@@ -3176,23 +3253,23 @@ if current_role == "admin":
             with col_s2:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; min-height:142px; border:1.5px solid {mq135_color}; border-radius:12px; background:rgba(16,28,32,0.92);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-family:monospace; font-size:11px; font-weight:700; color:{mq135_color};">🍃 MQ-135 AIR QUALITY & TOXIC GAS</span>
-                            <span style="font-size:10px; background:rgba(255,255,255,0.08); padding:2px 8px; border-radius:4px; color:#fff;">GPIO 2 (ADC1)</span>
+                    <div class="{mq135_card_cls}" style="min-height:132px;">
+                        <div class="sensor-head">
+                            <span class="sensor-title">MQ-135 AIR QUALITY &amp; VOC</span>
+                            <span class="sensor-bus">GPIO 2 · ADC1</span>
                         </div>
-                        <div style="font-size:22px; font-weight:800; color:#fff; margin-top:6px;">
-                            {int(mq135_val)} <span style="font-size:12px; color:var(--text-secondary); font-weight:500;">ADC ({mq135_v:.3f} V)</span>
+                        <div class="sensor-reading">
+                            {int(mq135_val)} <span class="sensor-unit">ADC ({mq135_v:.3f} V)</span>
                         </div>
-                        <div style="font-size:11px; color:{mq135_color}; font-weight:700; margin-top:4px;">
-                            STATUS: {mq135_status}
+                        <div class="sensor-meta" style="color:{mq135_color};">
+                            {mq135_status}
                         </div>
                         <div style="margin-top:8px;">
-                            <div style="display:flex; justify-content:space-between; font-size:10px; color:#829a97; margin-bottom:3px;">
-                                <span>Sensor Load (0-4095)</span>
+                            <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-bottom:3px;">
+                                <span>ADC Load (0–4095)</span>
                                 <span>{mq135_pct:.1f}%</span>
                             </div>
-                            <div class="bar"><div style="width:{max(2, min(100, mq135_pct))}%; background:{mq135_color}; box-shadow:0 0 10px {mq135_color};"></div></div>
+                            <div class="bar"><div style="width:{max(2, min(100, mq135_pct))}%; background:{mq135_color};"></div></div>
                         </div>
                     </div>
                     """,
@@ -3202,37 +3279,37 @@ if current_role == "admin":
             with col_s3:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; min-height:142px; border:1.5px solid #f6c445; border-radius:12px; background:rgba(16,28,32,0.92);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-family:monospace; font-size:11px; font-weight:700; color:#f6c445;">🌡️ DHT11 CLIMATE SENSOR</span>
-                            <span style="font-size:10px; background:rgba(255,255,255,0.08); padding:2px 8px; border-radius:4px; color:#fff;">GPIO 14 (1-Wire)</span>
+                    <div class="{temp_card_cls}" style="min-height:132px;">
+                        <div class="sensor-head">
+                            <span class="sensor-title">DHT11 CLIMATE SENSOR</span>
+                            <span class="sensor-bus">GPIO 14 · 1-Wire</span>
                         </div>
-                        <div style="font-size:22px; font-weight:800; color:#fff; margin-top:6px;">
-                            {temp_val:.1f}°C <span style="font-size:13px; color:#73d9e8; font-weight:600;">/ {hum_val:.1f}% RH</span>
+                        <div class="sensor-reading">
+                            {temp_val:.1f}°C <span class="sensor-unit">/ {hum_val:.1f}% RH</span>
                         </div>
-                        <div style="font-size:11px; color:#7cf0b2; font-weight:700; margin-top:4px;">
-                            THERMAL: {"NORMAL" if temp_val < 38 else "ELEVATED HEAT DANGER"}
+                        <div class="sensor-meta" style="color:{'#f59e0b' if temp_val >= 38 else '#10b981'};">
+                            {"ELEVATED HEAT RISK" if temp_val >= 38 else "NOMINAL THERMAL STATE"}
                         </div>
-                        <div style="font-size:10px; color:#829a97; margin-top:8px;">
-                            Monitors: Ambient Forest Temperature, Relative Humidity & Vapor Saturation.
+                        <div style="font-size:10px; color:var(--text-muted); margin-top:10px;">
+                            Ambient forest canopy temperature &amp; relative humidity
                         </div>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
 
-            # Row 2: Optical, Power, Seismic, Audio & GPS
+            # Row 2: Optical, Power, Seismic & GPS
             col_s4, col_s5, col_s6, col_s7 = st.columns(4)
             with col_s4:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; min-height:96px; border-radius:12px; background:rgba(16,28,32,0.92);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-size:11px; font-weight:700; color:#feca57;">☀️ BH1750 LUX METER</span>
-                            <span style="font-size:9px; background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:4px; color:#fff;">I2C 0x23</span>
+                    <div class="sensor-card" style="min-height:92px;">
+                        <div class="sensor-head">
+                            <span class="sensor-title">BH1750 OPTICAL</span>
+                            <span class="sensor-bus">I2C 0x23</span>
                         </div>
-                        <div style="font-size:20px; font-weight:800; color:#fff; margin-top:6px;">{lux_val:.0f} <span style="font-size:11px; color:var(--text-secondary);">lux</span></div>
-                        <div style="font-size:10px; color:#7cf0b2; margin-top:3px;">{"Direct Sunlight" if lux_val > 1500 else ("Canopy Diffused" if lux_val > 50 else "Night / Dark")}</div>
+                        <div class="sensor-reading" style="font-size:19px;">{lux_val:.0f} <span class="sensor-unit">lux</span></div>
+                        <div class="sensor-meta" style="color:var(--text-secondary);">{"Direct Sunlight" if lux_val > 1500 else ("Canopy Diffused" if lux_val > 50 else "Night / Dark")}</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -3241,28 +3318,29 @@ if current_role == "admin":
             with col_s5:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; min-height:96px; border-radius:12px; background:rgba(16,28,32,0.92);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-size:11px; font-weight:700; color:#1dd1a1;">⚡ MAX17048 GAUGE</span>
-                            <span style="font-size:9px; background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:4px; color:#fff;">I2C 0x36</span>
+                    <div class="sensor-card" style="min-height:92px;">
+                        <div class="sensor-head">
+                            <span class="sensor-title">MAX17048 FUEL GAUGE</span>
+                            <span class="sensor-bus">I2C 0x36</span>
                         </div>
-                        <div style="font-size:20px; font-weight:800; color:#fff; margin-top:6px;">{batt_pct:.1f}% <span style="font-size:11px; color:var(--text-secondary);">({batt_v:.2f}V)</span></div>
-                        <div style="font-size:10px; color:#7cf0b2; margin-top:3px;">LiPo Fuel Cell Health: OK</div>
+                        <div class="sensor-reading" style="font-size:19px;">{batt_pct:.1f}% <span class="sensor-unit">({batt_v:.2f}V)</span></div>
+                        <div class="sensor-meta" style="color:var(--brand-emerald);">LiPo Cell Health: OK</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
 
             with col_s6:
+                vib_cls = "sensor-card sensor-card-crit" if vibration else "sensor-card"
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; min-height:96px; border-radius:12px; background:rgba(16,28,32,0.92);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-size:11px; font-weight:700; color:{'#ff7070' if vibration else '#a55eea'};">📳 SW-420 SEISMIC</span>
-                            <span style="font-size:9px; background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:4px; color:#fff;">GPIO 16</span>
+                    <div class="{vib_cls}" style="min-height:92px;">
+                        <div class="sensor-head">
+                            <span class="sensor-title">SW-420 SEISMIC</span>
+                            <span class="sensor-bus">GPIO 16</span>
                         </div>
-                        <div style="font-size:20px; font-weight:800; color:#fff; margin-top:6px;">{"TRIGGERED" if vibration else "STEADY"}</div>
-                        <div style="font-size:10px; color:{'#ff7070' if vibration else '#829a97'}; margin-top:3px;">{"Mechanical Vibration Latched" if vibration else "Canopy Seismic Quiet"}</div>
+                        <div class="sensor-reading" style="font-size:19px;">{"TRIGGERED" if vibration else "STEADY"}</div>
+                        <div class="sensor-meta" style="color:{'var(--status-red)' if vibration else 'var(--text-muted)'};">{"Mechanical Vibration Latched" if vibration else "Canopy Seismic Quiet"}</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -3271,13 +3349,13 @@ if current_role == "admin":
             with col_s7:
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding:14px; min-height:96px; border-radius:12px; background:rgba(16,28,32,0.92);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-size:11px; font-weight:700; color:#00d2d3;">🛰️ NEO-6M GPS</span>
-                            <span style="font-size:9px; background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:4px; color:#fff;">UART 1</span>
+                    <div class="sensor-card" style="min-height:92px;">
+                        <div class="sensor-head">
+                            <span class="sensor-title">NEO-6M GNSS</span>
+                            <span class="sensor-bus">UART 1</span>
                         </div>
-                        <div style="font-size:16px; font-weight:800; color:#fff; margin-top:6px;">{gps_sats} Sats <span style="font-size:11px; color:#7cf0b2;">({gps_fix})</span></div>
-                        <div style="font-size:10px; color:#829a97; margin-top:3px;">{gps_lat:.4f}°N, {gps_lon:.4f}°E</div>
+                        <div class="sensor-reading" style="font-size:17px;">{gps_sats} Sats <span class="sensor-unit" style="color:var(--brand-emerald);">({gps_fix})</span></div>
+                        <div class="sensor-meta" style="color:var(--text-muted); font-family:'JetBrains Mono',monospace;">{gps_lat:.4f}°N, {gps_lon:.4f}°E</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -4008,21 +4086,21 @@ SMTP_SSL=false
         with sec_m1:
             st.markdown(
                 f"""
-                <div class="panel metric-card">
+                <div class="metric-card">
                     <div class="metric-label">SESSION ENCRYPTION</div>
-                    <div class="metric-val" style="color:#7cf0b2; font-size:18px;">HMAC-SHA256</div>
+                    <div class="metric-value" style="color:var(--brand-emerald); font-size:18px; margin-top:6px;">HMAC-SHA256</div>
                     <div class="metric-sub">Tamper-Proof JWT Tokens</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
         with sec_m2:
-            lock_color = "#ff7070" if active_locks_count > 0 else "#7cf0b2"
+            lock_color = "var(--status-red)" if active_locks_count > 0 else "var(--brand-emerald)"
             st.markdown(
                 f"""
-                <div class="panel metric-card">
+                <div class="metric-card">
                     <div class="metric-label">BRUTE-FORCE SHIELD</div>
-                    <div class="metric-val" style="color:{lock_color}; font-size:18px;">{active_locks_count} LOCKED</div>
+                    <div class="metric-value" style="color:{lock_color}; font-size:18px; margin-top:6px;">{active_locks_count} LOCKED</div>
                     <div class="metric-sub">Max 5 Attempts / 300s Lockout</div>
                 </div>
                 """,
@@ -4031,10 +4109,10 @@ SMTP_SSL=false
         with sec_m3:
             st.markdown(
                 f"""
-                <div class="panel metric-card">
+                <div class="metric-card">
                     <div class="metric-label">TELEMETRY BOUNDS</div>
-                    <div class="metric-val" style="color:#73d9e8; font-size:18px;">ENFORCED</div>
-                    <div class="metric-sub">Anti-Spoofing & Replay Guard</div>
+                    <div class="metric-value" style="color:var(--status-sky); font-size:18px; margin-top:6px;">ENFORCED</div>
+                    <div class="metric-sub">Anti-Spoofing &amp; Replay Guard</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -4042,9 +4120,9 @@ SMTP_SSL=false
         with sec_m4:
             st.markdown(
                 f"""
-                <div class="panel metric-card">
+                <div class="metric-card">
                     <div class="metric-label">DATABASE HASHING</div>
-                    <div class="metric-val" style="color:#f2c66d; font-size:18px;">SALTED SHA-256</div>
+                    <div class="metric-value" style="color:var(--status-amber); font-size:18px; margin-top:6px;">SALTED SHA-256</div>
                     <div class="metric-sub">Zero-Plaintext Storage</div>
                 </div>
                 """,
@@ -4449,30 +4527,33 @@ elif current_role == "ranger":
             g_col1, g_col2 = st.columns(2)
             with g_col1:
                 mq2_pct = min(100.0, (mq2_val / 4095.0) * 100.0) if mq2_val > 0 else 0.0
-                mq2_status = "SMOKE / FIRE ANOMALY" if mq2_v > 1.8 else ("ELEVATED TRACE" if mq2_v > 1.0 else "CLEAR / NOMINAL")
-                mq2_color = "#ff7070" if mq2_v > 1.8 else ("#f2c66d" if mq2_v > 1.0 else "#7cf0b2")
+                mq2_is_crit = mq2_v > 1.8
+                mq2_is_warn = mq2_v > 1.0
+                mq2_status = "SMOKE / FIRE ANOMALY" if mq2_is_crit else ("ELEVATED TRACE" if mq2_is_warn else "CLEAR / NOMINAL")
+                mq2_color = "#ef4444" if mq2_is_crit else ("#f59e0b" if mq2_is_warn else "#10b981")
+                mq2_cls = "sensor-card sensor-card-crit" if mq2_is_crit else ("sensor-card sensor-card-warn" if mq2_is_warn else "sensor-card")
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding: 16px; border: 1.5px solid {mq2_color}; border-radius: 12px; background: rgba(16, 28, 32, 0.9);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-family:monospace; font-size:11px; font-weight:700; color:{mq2_color};">🔥 MQ-2 SMOKE & COMBUSTIBLE GAS</span>
-                            <span style="font-family:monospace; font-size:10px; background:rgba(255,255,255,0.08); padding:2px 8px; border-radius:4px; color:#fff;">GPIO 1 (ADC1)</span>
+                    <div class="{mq2_cls}" style="padding:16px;">
+                        <div class="sensor-head">
+                            <span class="sensor-title">MQ-2 SMOKE &amp; COMBUSTIBLE GAS</span>
+                            <span class="sensor-bus">GPIO 1 · ADC1</span>
                         </div>
-                        <div style="font-size: 24px; font-weight: 800; color: #fff; margin-top: 8px;">
-                            {int(mq2_val)} <span style="font-size: 13px; color: var(--muted); font-weight: 500;">ADC RAW ({mq2_v:.3f} V)</span>
+                        <div class="sensor-reading" style="font-size:22px;">
+                            {int(mq2_val)} <span class="sensor-unit">ADC RAW ({mq2_v:.3f} V)</span>
                         </div>
-                        <div style="font-size: 11px; color: {mq2_color}; font-weight: 700; margin-top: 4px;">
-                            STATUS: {mq2_status}
+                        <div class="sensor-meta" style="color:{mq2_color};">
+                            {mq2_status}
                         </div>
                         <div style="margin-top: 10px;">
-                            <div style="display:flex; justify-content:space-between; font-size:10px; color:#829a97; margin-bottom:4px;">
-                                <span>ADC Load (0 - 4095)</span>
+                            <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-bottom:4px;">
+                                <span>ADC Load (0 – 4095)</span>
                                 <span>{mq2_pct:.1f}%</span>
                             </div>
-                            <div class="bar"><div style="width:{max(2, min(100, mq2_pct))}%; background:{mq2_color}; box-shadow:0 0 10px {mq2_color};"></div></div>
+                            <div class="bar"><div style="width:{max(2, min(100, mq2_pct))}%; background:{mq2_color};"></div></div>
                         </div>
-                        <div style="font-size: 10px; color: #829a97; margin-top: 8px;">
-                            Monitors: LPG, Propane, Methane, Hydrogen, Alcohol, Smoke, and Fire Combustibles.
+                        <div style="font-size: 10px; color: var(--text-muted); margin-top: 8px;">
+                            Monitors LPG, propane, methane, alcohol, smoke, and combustion particulates.
                         </div>
                     </div>
                     """,
@@ -4481,30 +4562,33 @@ elif current_role == "ranger":
 
             with g_col2:
                 mq135_pct = min(100.0, (mq135_val / 4095.0) * 100.0) if mq135_val > 0 else 0.0
-                mq135_status = "POLLUTION / VOC SPIKE" if mq135_v > 1.8 else ("SLIGHT VOC TRACE" if mq135_v > 1.0 else "CLEAN FOREST AIR")
-                mq135_color = "#ff7070" if mq135_v > 1.8 else ("#f2c66d" if mq135_v > 1.0 else "#73d9e8")
+                mq135_is_crit = mq135_v > 1.8
+                mq135_is_warn = mq135_v > 1.0
+                mq135_status = "POLLUTION / VOC SPIKE" if mq135_is_crit else ("SLIGHT VOC TRACE" if mq135_is_warn else "CLEAN FOREST AIR")
+                mq135_color = "#ef4444" if mq135_is_crit else ("#f59e0b" if mq135_is_warn else "#38bdf8")
+                mq135_cls = "sensor-card sensor-card-crit" if mq135_is_crit else ("sensor-card sensor-card-warn" if mq135_is_warn else "sensor-card")
                 st.markdown(
                     f"""
-                    <div class="panel" style="padding: 16px; border: 1.5px solid {mq135_color}; border-radius: 12px; background: rgba(16, 28, 32, 0.9);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-family:monospace; font-size:11px; font-weight:700; color:{mq135_color};">🍃 MQ-135 AIR QUALITY & TOXIC GAS</span>
-                            <span style="font-family:monospace; font-size:10px; background:rgba(255,255,255,0.08); padding:2px 8px; border-radius:4px; color:#fff;">GPIO 2 (ADC1)</span>
+                    <div class="{mq135_cls}" style="padding:16px;">
+                        <div class="sensor-head">
+                            <span class="sensor-title">MQ-135 AIR QUALITY &amp; TOXIC GAS</span>
+                            <span class="sensor-bus">GPIO 2 · ADC1</span>
                         </div>
-                        <div style="font-size: 24px; font-weight: 800; color: #fff; margin-top: 8px;">
-                            {int(mq135_val)} <span style="font-size: 13px; color: var(--muted); font-weight: 500;">ADC RAW ({mq135_v:.3f} V)</span>
+                        <div class="sensor-reading" style="font-size:22px;">
+                            {int(mq135_val)} <span class="sensor-unit">ADC RAW ({mq135_v:.3f} V)</span>
                         </div>
-                        <div style="font-size: 11px; color: {mq135_color}; font-weight: 700; margin-top: 4px;">
-                            STATUS: {mq135_status}
+                        <div class="sensor-meta" style="color:{mq135_color};">
+                            {mq135_status}
                         </div>
                         <div style="margin-top: 10px;">
-                            <div style="display:flex; justify-content:space-between; font-size:10px; color:#829a97; margin-bottom:4px;">
-                                <span>ADC Load (0 - 4095)</span>
+                            <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-bottom:4px;">
+                                <span>ADC Load (0 – 4095)</span>
                                 <span>{mq135_pct:.1f}%</span>
                             </div>
-                            <div class="bar"><div style="width:{max(2, min(100, mq135_pct))}%; background:{mq135_color}; box-shadow:0 0 10px {mq135_color};"></div></div>
+                            <div class="bar"><div style="width:{max(2, min(100, mq135_pct))}%; background:{mq135_color};"></div></div>
                         </div>
-                        <div style="font-size: 10px; color: #829a97; margin-top: 8px;">
-                            Monitors: NH3, NOx, Alcohol, Benzene, Smoke, CO2, and Toxic Industrial Emissions.
+                        <div style="font-size: 10px; color: var(--text-muted); margin-top: 8px;">
+                            Monitors NH3, NOx, benzene, smoke, CO2, and airborne VOCs.
                         </div>
                     </div>
                     """,
@@ -4572,17 +4656,12 @@ elif current_role == "viewer":
             v_s_time = datetime.fromtimestamp(v_s_ts).strftime("%H:%M:%S") if isinstance(v_s_ts, (int, float)) else str(v_siren.get("created_at"))[:19].replace("T", " ")
             st.markdown(
                 f'''
-                <div style="background:linear-gradient(135deg, rgba(239,68,68,0.28), rgba(185,28,28,0.38));border:2.5px solid #ef4444;border-radius:14px;padding:18px 22px;margin-bottom:18px;box-shadow:0 0 25px rgba(239,68,68,0.45);">
-                    <div style="display:flex;align-items:center;gap:14px;">
-                        <span style="font-size:36px;">🚨</span>
-                        <div>
-                            <div style="font-size:18px;font-weight:800;color:#ef4444;letter-spacing:0.04em;">EMERGENCY PUBLIC WARNING SIREN IN EFFECT</div>
-                            <div style="font-size:14px;font-weight:700;color:#ffffff;margin-top:4px;">REASON: {v_siren.get("reason")}</div>
-                            <div style="font-size:11px;color:#fca5a5;margin-top:2px;">ACTIVATED BY: Chief Ranger Headquarters · Broadcast at {v_s_time}</div>
-                            <div style="font-size:12px;color:#e2e8f0;margin-top:8px;background:rgba(0,0,0,0.35);padding:8px 12px;border-radius:8px;">
-                                ⚠️ <b>INSTRUCTION:</b> Evacuate trails immediately. Follow sector patrol rangers toward designated safe muster points.
-                            </div>
-                        </div>
+                <div class="emergency-banner-critical" style="border-width:1.5px; margin-bottom:16px;">
+                    <div style="font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; color:var(--status-red); letter-spacing:0.06em;">EMERGENCY PUBLIC WARNING SIREN IN EFFECT</div>
+                    <div style="font-size:14px; font-weight:600; color:var(--text-primary); margin-top:4px;">Reason: {v_siren.get("reason")}</div>
+                    <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Activated by Chief Ranger Headquarters · Broadcast at {v_s_time}</div>
+                    <div style="font-size:12px; color:var(--text-primary); margin-top:8px; background:rgba(0,0,0,0.28); padding:7px 10px; border-radius:6px; border:1px solid rgba(239,68,68,0.25);">
+                        <b>Instruction:</b> Evacuate trails immediately and follow patrol rangers toward designated muster points.
                     </div>
                 </div>
                 ''',
@@ -4597,15 +4676,10 @@ elif current_role == "viewer":
         if cit_danger_alerts:
             st.markdown(
                 f'''
-                <div style="background:rgba(235,87,87,0.08);border:1px solid var(--status-red);border-radius:10px;padding:14px 18px;margin-bottom:16px;">
-                    <div style="display:flex;align-items:center;gap:12px;">
-                        <span style="font-size:24px;">🚨</span>
-                        <div>
-                            <div style="font-size:15px;font-weight:700;color:var(--status-red);letter-spacing:0.02em;">ACTIVE FOREST ADVISORY IN EFFECT ({len(active_alerts)} Active Alerts)</div>
-                            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
-                                Sentinel nodes have reported acoustic or thermal activity. Field Ranger response units are deployed. Please review the live alerts and keep clear of caution perimeters.
-                            </div>
-                        </div>
+                <div class="emergency-banner-critical" style="margin-bottom:16px;">
+                    <div style="font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; color:var(--status-red); letter-spacing:0.04em;">ACTIVE FOREST ADVISORY ({len(active_alerts)} ACTIVE ALERTS)</div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
+                        Sentinel nodes reported acoustic or thermal activity. Field Ranger response units are deployed; keep clear of caution perimeters.
                     </div>
                 </div>
                 ''',
@@ -4614,15 +4688,10 @@ elif current_role == "viewer":
         else:
             st.markdown(
                 '''
-                <div style="background:rgba(124,240,178,0.08);border:1px solid var(--status-green);border-radius:10px;padding:14px 18px;margin-bottom:16px;">
-                    <div style="display:flex;align-items:center;gap:12px;">
-                        <span style="font-size:24px;">🟢</span>
-                        <div>
-                            <div style="font-size:15px;font-weight:700;color:var(--status-green);letter-spacing:0.02em;">SANCTUARY STATUS: ALL TRAILS SECURE & MONITORED</div>
-                            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
-                                All bioacoustic sentinels report nominal background conditions. Primary hiking trails and safari zones are clear.
-                            </div>
-                        </div>
+                <div style="background:#0f1814; border:1px solid rgba(16,185,129,0.35); border-radius:10px; padding:14px 18px; margin-bottom:16px;">
+                    <div style="font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; color:var(--brand-emerald); letter-spacing:0.04em;">SANCTUARY STATUS · ALL TRAILS SECURE &amp; MONITORED</div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
+                        Bioacoustic sentinels report nominal background conditions. Primary hiking trails and safari zones are clear.
                     </div>
                 </div>
                 ''',
