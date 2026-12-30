@@ -60,7 +60,7 @@ def main():
     rtds_py = PROJECT_ROOT / "dashboard" / "runtime_data_source.py"
     ino_file = PROJECT_ROOT / "hardware.ino"
 
-    pattern = r'ACTIVE_TUNNEL_URL = "https://[a-zA-Z0-9\-]+\.trycloudflare\.com"'
+    pattern = r'ACTIVE_TUNNEL_URL = "https://[^"]+"'
     repl = f'ACTIVE_TUNNEL_URL = "{tunnel_url}"'
 
     update_file(app_py, pattern, repl)

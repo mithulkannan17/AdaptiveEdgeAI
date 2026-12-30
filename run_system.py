@@ -134,7 +134,7 @@ def main() -> None:
         print(f"\n[3/3] 🌐 Launching Cloudflare Public Cloud Bridge...")
         try:
             cloudflared_proc = subprocess.Popen(
-                [cf_bin, "tunnel", "--url", f"http://127.0.0.1:{backend_port}"],
+                [cf_bin, "tunnel", "--protocol", "http2", "--url", f"http://127.0.0.1:{backend_port}"],
                 stderr=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,
                 text=True,
@@ -160,7 +160,7 @@ def main() -> None:
                                 for tgt in [PROJECT_ROOT / "dashboard" / "app.py", PROJECT_ROOT / "dashboard" / "runtime_data_source.py"]:
                                     if tgt.exists():
                                         t = tgt.read_text(encoding="utf-8")
-                                        nt = re.sub(r'ACTIVE_TUNNEL_URL = "https://[a-zA-Z0-9\-]+\.trycloudflare\.com"', f'ACTIVE_TUNNEL_URL = "{url}"', t)
+                                        nt = re.sub(r'ACTIVE_TUNNEL_URL = "https://[^"]+"', f'ACTIVE_TUNNEL_URL = "{url}"', t)
                                         if nt != t:
                                             tgt.write_text(nt, encoding="utf-8")
                                 ino_file = PROJECT_ROOT / "hardware.ino"

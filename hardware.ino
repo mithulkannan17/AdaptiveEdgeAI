@@ -82,7 +82,7 @@ const char *LOCAL_SERVER_IP = "10.114.0.65";
 const uint16_t LOCAL_SERVER_PORT = 8000;
 
 // Deployed Cloud / Tunnel Backend URL (auto-synced when tunnel starts)
-const char *CLOUD_BACKEND_URL = "https://idle-rugby-essays-classifieds.trycloudflare.com";
+const char *CLOUD_BACKEND_URL = "https://1a94c2ccd80077.app.lhr.life";
 
 const char *API_PATH =
     "/api/v1/hardware/readings";
